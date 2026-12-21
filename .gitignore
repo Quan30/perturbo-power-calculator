@@ -1,36 +1,108 @@
-# Python caches
+# Python bytecode and test/tool caches
 __pycache__/
 *.py[cod]
 .pytest_cache/
-.ipynb_checkpoints/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
 
-# Local environments
+# Local Python environments
 .venv/
 venv/
 env/
+conda-env/
 
-# Editors / OS
+# Editors and operating-system files
 .idea/
 .vscode/
 .DS_Store
+Thumbs.db
 *.swp
+*.swo
+.ipynb_checkpoints/
 
-# Secrets
+# Local secrets and machine-specific environment files
 .env
 .env.*
+!.env.example
 .streamlit/secrets.toml
 
-# Runtime output written by the app (uploads, baseline fit jobs, logs)
+# Runtime uploads, temporary files, fit jobs and logs
 data/uploads/
 baselines/baseline_jobs/
-*.log
 *.part
+*.log
+slurm-*.out
 
-# Raw single-cell data never belongs in this repository
+# Raw single-cell datasets are not repository data. Keep only the named,
+# deliberately small Replogle smoke-test file.
 *.h5ad
 *.h5mu
+!data/examples/replogle_small_test.h5ad
 
-# Packaged copies
+# Keep only the app resources with stable, documented names.
+baselines/*
+!baselines/README.md
+# Bundled PerTurbo 2.0.0rc13 (39462f9) baselines: the app-sized part of each locked manuscript fit
+!baselines/gasperini_atscale_rc13/
+!baselines/replogle_gwps_rc13/
+!baselines/replogle_k562_essential_rc13/
+
+artifacts/*
+!artifacts/GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz
+!artifacts/gene_detection_summary.parquet
+# Analysis 3 design grids and the per-pair tables that train the empirical CRT engine
+!artifacts/analysis3_*_like_rc*.parquet
+!artifacts/analysis3_*_like_rc*_calibration.csv
+!artifacts/fig6_rc12_*
+!artifacts/engine_rc12_*
+!artifacts/gasperini_rc12_observed_cis.*
+!artifacts/gasperini_rc13_observed_cis.*
+!artifacts/regulon_observed_*
+!artifacts/gasperini_rc13_x952_effects.*
+!artifacts/gasperini_element_coverage.*
+!artifacts/gasperini_gene_models.*
+!artifacts/allgene_rc12_*
+# Summaries of the Figure 5 validation checks (legend d, g-h)
+!artifacts/figure5_validation/
+
+data/*
+!data/README.md
+!data/K562_M2Kb_replogle_programs.parquet
+!data/examples/
+data/examples/*
+!data/examples/README.md
+!data/examples/replogle_small_test.h5ad
+
+# Full Cortado result tables are intentionally not distributed with this app.
+**/element_effects.parquet
+
+# Do not commit packaged copies of the repository itself.
 *.zip
 *.tar
 *.tar.gz
+
+# Generated power-calibration reports (script and approved config remain tracked).
+calibration_results/
+
+# Bundled CollecTRI resources
+!data/collectri_programs.tsv
+!data/collectri_provenance.json
+!data/collectri_raw_2026-10-28.tsv
+
+# The bundled pre-CRT cortado package was removed on the perturbo-rc11 branch.
+# The app now imports the released `perturbo` package from the environment; a
+# directory named `cortado/` here would shadow it silently.
+/cortado/
+
+# Vignette script outputs
+vignette_outputs/
+
+# Small PerTurbo rc13 fitted-MuData fixture for the reader tests (4.4 MB)
+!tests/data/rc13_tutorial_gasperini_fitted.h5mu
+example_user_screen/
+# Tiny scripts/simulate_screen.py output (tutorial fixture, 2 replicates) for the "your own screen" tests
+!tests/data/user_screen_calculator/
+!tests/data/user_screen_calculator/*

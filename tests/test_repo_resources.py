@@ -6,12 +6,11 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_bundled_calibration_resources_are_not_ignored(tmp_path):
+def test_bundled_design_grid_resources_are_not_ignored(tmp_path):
     paths = [
-        'artifacts/gasperini_cis_power_calibration.json',
-        'artifacts/gasperini_cis_increase_power_calibration_10rep.json',
-        'artifacts/replogle_trans_decrease_power_calibration_10rep.json',
-        'artifacts/calibration_pilot_summary_10rep.csv',
+        f'artifacts/analysis3_{family}_like_rc11{suffix}'
+        for family in ('gasperini', 'replogle')
+        for suffix in ('.parquet', '_pairs.parquet', '_calibration.csv')
     ]
     assert all((ROOT / path).is_file() for path in paths)
     # Also run from an extracted ZIP, which does not contain .git metadata.

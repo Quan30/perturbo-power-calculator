@@ -1,0 +1,4 @@
+name,depth_factor,n_null_pairs,fpr_p05,bh_q10_null_calls,detection_rule
+cptMIX_depth0.5,0.5,256890,0.04842150336719997,0,rep: finite p (crt_saddlepoint_p_value); q = the CLI's crt_saddlepoint_q_value column; detected = q < 0.1
+cptMIX_depth1,1.0,256890,0.05117365409319164,1,rep: finite p (crt_saddlepoint_p_value); q = the CLI's crt_saddlepoint_q_value column; detected = q < 0.1
+cptMIX_depth2,2.0,256890,0.05067538635213516,3,rep: finite p (crt_saddlepoint_p_value); q = the CLI's crt_saddlepoint_q_value column; detected = q < 0.1

@@ -1,0 +1,22 @@
+{
+ "decision": "q_global < 0.1 (BH over every tested pair of the screen) for the TF's construct",
+ "eligible": "as rc12: simulated eligible targets (>= 0.1 control counts per cell, TF excluded)",
+ "cells": "cells carrying the construct in the real data",
+ "perturbo": "PerTurbo 2.0.0rc13 build 39462f9",
+ "fits": {
+  "gwps": {
+   "fit": "fitted-replogle_k562.h5mu",
+   "sha256": "dc139c44c9d56a2daa7819d15b6e6a688ced3b37b223f8dfb5ceef195c3edfa0",
+   "lock_screen": "replogle-k562-gwps",
+   "constructs": 75,
+   "called": 131
+  },
+  "k562_essential": {
+   "fit": "fitted.h5mu",
+   "sha256": "9a3390c44a897dde50411e78c4dfe8e8d386fcb636819033fc8218bc031a0214",
+   "lock_screen": "replogle-k562-essential",
+   "constructs": 9,
+   "called": 88
+  }
+ }
+}

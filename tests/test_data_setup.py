@@ -260,7 +260,8 @@ def test_reset_setup_clears_selection_but_preserves_completed_jobs(tmp_path, mon
     assert any(w.label == 'Continue to Analysis 2' for w in app.button)
     next(w for w in app.button if w.label == 'Reset this setup').click().run()
     assert not app.exception
-    assert 'gpu_baseline_path' not in app.session_state
+    # the custom selection is cleared; the shared Dataset box falls back to the example screen
+    assert app.session_state['gpu_dataset'] == 'Gasperini' and app.session_state['gpu_baseline_path'] != str(baseline)
     assert baseline.is_file()
     assert any(w.label == 'Use completed baseline' for w in app.button)
 
@@ -289,11 +290,47 @@ def test_job_refresh_timer_is_only_enabled_for_running_selected_job(tmp_path, mo
     assert any('example' in w.value for w in app.error)
 
 
-def test_builtin_fit_step_defaults_follow_dataset(tmp_path, monkeypatch):
+def test_builtin_fit_uses_production_settings_without_cell_cap(tmp_path, monkeypatch):
+    """Audit H7/L5: built-in fits run the PerTurbo CLI with the bundled baselines' settings."""
     monkeypatch.setenv('CORTADO_DATA_ROOT', str(tmp_path))
     page = Path(__file__).resolve().parents[1] / 'pages/0_Data_Setup.py'
     app = AppTest.from_file(str(page)).run()
     next(w for w in app.radio if w.label == 'Baseline source').set_value('Compute from raw data').run()
-    assert next(w for w in app.number_input if w.label == 'Control fit steps').value == 2500
-    app.selectbox[0].select('Replogle').run()
-    assert next(w for w in app.number_input if w.label == 'Control fit steps').value == 2000
+    for dataset in ('Gasperini', 'Replogle'):
+        app.selectbox[0].select(dataset).run()
+        assert not app.exception
+        labels = {w.label for w in app.number_input}
+        assert not {l for l in labels if 'Maximum' in l or 'steps' in l}
+        assert any('every control cell' in c.value for c in app.caption)
+
+
+def test_setup_page_has_the_shared_sidebar_and_no_absolute_paths():
+    page = Path(__file__).resolve().parents[1] / "pages" / "0_Data_Setup.py"
+    app = AppTest.from_file(str(page), default_timeout=60).run()
+    assert not app.exception
+    assert any(r.label == "Fitted screen" for r in app.sidebar.radio)       # navigation links + Dataset box in the sidebar
+    assert not [b for b in app.button if " · " in b.label]           # the old numbered page buttons are gone
+    root_input = next(w for w in app.text_input if w.label == "Server data folder")
+    assert str(page.parent.parent) not in root_input.value
+    text = page.read_text(encoding="utf-8")
+    assert "/Users/" not in text and "check_repo_resources" in text
+
+
+def test_custom_flow_reads_as_numbered_steps(monkeypatch, tmp_path):
+    monkeypatch.setenv("CORTADO_DATA_ROOT", str(tmp_path))
+    page = Path(__file__).resolve().parents[1] / "pages" / "0_Data_Setup.py"
+    app = AppTest.from_file(str(page), default_timeout=60).run()
+    app.selectbox[0].select("Custom").run()
+    next(r for r in app.radio if r.label == "Baseline source").set_value("Compute from raw data").run()
+    steps = [s.value for s in app.subheader if s.value.startswith("Step")]
+    assert steps[:2] == ["Step 1 · Choose your data file", "Step 2 · Map the fields in your file"]
+
+
+def test_analysis3_page_shows_only_the_rc12_simulated_screens(monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    app = AppTest.from_file(str(root / "pages" / "analysis3_screen_power.py"), default_timeout=120).run()
+    assert not app.exception
+    # one set of results for users: no file chooser, no older rc11 grids, no cortado-era artifact (audit H6)
+    assert not any(s.label == "Artifact" for s in app.selectbox)
+    page = (root / "pages" / "analysis3_screen_power.py").read_text()
+    assert "rc11" not in page and "LEGACY_ARTIFACT" not in page and '"analysis3_pair_power.parquet"' not in page

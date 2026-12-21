@@ -1,209 +1,161 @@
 # PerTurbo Power Calculator
 
-An interactive app for planning and interpreting **Perturb-seq / single-cell CRISPR screens**.
-It estimates the statistical power to detect a change in gene expression after a perturbation,
-and how that power changes with **cells per guide**, **sequencing depth**, **effect size** and
-**baseline expression**.
+An app for planning and interpreting **Perturb-seq / single-cell CRISPR screens** with
+[PerTurbo](https://github.com/pinellolab/PerTurbo). It estimates the power to detect a change in gene expression after
+a perturbation, and how that power depends on **cells per guide**, **sequencing depth**, **effect size** and the
+gene's **baseline expression**. Power is the power of PerTurbo's own test, measured on screens simulated from PerTurbo
+fits of real data.
 
-It answers three questions:
+It answers three questions (Figure 5 of the PerTurbo manuscript shows each on the Gasperini K562 enhancer screen):
 
-| | Question | Example output (default settings, bundled data) |
-|---|---|---|
-| **Analysis 1: Cis-regulatory power** | *Which genes near my enhancer or variant could this screen detect if the enhancer changed their expression?* | "5 of 19 evaluable genes within 1,000 kb are expected to reach ≥ 80 % power for an assumed 50 % decrease." |
-| **Analysis 2: Target-program (regulon) power** | *If I perturb this transcription factor, what fraction of its target genes could I detect?* | "1,471 of 4,447 evaluable GATA1 targets are expected to reach ≥ 80 % power for a 50 % decrease." |
-| **Analysis 3: Screen-wide power** | *Across a whole screen, what fraction of perturbation–gene pairs is adequately powered, and how much do more cells or reads help?* | "1,046 of 7,056 eligible pairs (14.8 %) reach ≥ 80 % power at the selected design." |
+| Application | Question |
+|---|---|
+| **Compare screen designs for power and cost** | Across a whole screen, what share of true effects would each design find, what does it cost, and which design is best for my budget? |
+| **Estimate cis power for an enhancer or variant on nearby genes** | Which genes near this enhancer or variant could the screen detect, if the element changed them? |
+| **Estimate trans power for a perturbation on a gene set** | Could the screen detect a perturbation's effect on each gene of a set (a regulon, pathway or my own list), and on the set as a whole? |
 
-The app ships with fitted reference baselines for two public K562 screens, so **all three
-analyses work immediately after installation**. No GPU and no raw data are required.
+It ships with PerTurbo fits of three public K562 screens, so **everything works right after installation**, offline,
+on a CPU:
 
-* **Enhancer screen, high MOI**: Gasperini *et al.*, *Cell* 2019 (GEO GSE120861)
-* **Genome-wide screen, low MOI**: Replogle *et al.*, *Cell* 2022
+* **Enhancer screen, high MOI:** Gasperini *et al.*, *Cell* 2019 (GEO GSE120861, at-scale)
+* **Genome-wide and essential-gene screens, low MOI:** Replogle *et al.*, *Cell* 2022
+
+Your own screen comes in as PerTurbo's `fitted.h5mu`.
 
 ---
 
-## Quick start (about 5 minutes)
+## Install and run
 
-Requirements: Python ≥ 3.10 and `git`. Works on Linux and macOS (Windows via WSL).
+Requires Python 3.12 (tested) and `git`; Linux or macOS (Windows via WSL).
 
 ```bash
 git clone https://github.com/Quan30/perturbo-power-calculator.git
 cd perturbo-power-calculator
-
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
-
-bash run_app.sh
+pip install -r requirements.txt      # installs PerTurbo 2.0.0rc13 from PyPI (CPU)
+bash run_app.sh                      # then open http://localhost:8501
 ```
 
-Then open **http://localhost:8501** in your browser.
+On a remote server: `bash run_app.sh --server.address 0.0.0.0 --server.port 8501`, and forward the port with
+`ssh -N -L 8501:localhost:8501 user@server`. A GPU is needed only to fit new screens or simulate your own screen
+(`pip install "perturbo[cuda]==2.0.0rc13"` on an NVIDIA CUDA 12 machine). The three applications run on a CPU.
 
-<details>
-<summary><b>Running on a remote server / HPC node</b></summary>
-
-Start the app on the server:
-
-```bash
-bash run_app.sh --server.address 0.0.0.0 --server.port 8501
-```
-
-On your laptop, forward the port, then open http://localhost:8501:
-
-```bash
-ssh -N -L 8501:localhost:8501 user@your-server
-```
-</details>
-
-<details>
-<summary><b>Using conda instead of venv</b></summary>
-
-```bash
-conda create -n perturbo-power python=3.12 -y
-conda activate perturbo-power
-pip install -r requirements.txt
-bash run_app.sh
-```
-</details>
+The defaults are the worked example of the manuscript: a 35 % decrease for cis effects, 20 % for trans effects, a
+target power of 80 % and a budget of $50,000.
 
 ---
 
-## Try each analysis
+## How power is computed
 
-The home page has one card per analysis. Design settings (effect size, target power, cells per
-guide, depth) are in the **sidebar**. Hover over the ⓘ icon next to any control for an
-explanation.
+**Power** of a true effect = the share of simulated screens in which PerTurbo's conditional randomization test calls
+it. **Average power** = the mean over many true effects = the share of true effects one screen finds.
 
-### Analysis 1: Cis-regulatory power (enhancer/variant → nearby genes)
+* **Compare screen designs** shows repeated simulations directly. For the Gasperini screen: 42 designs (25–1,000 cells
+  per guide × 5K–100K UMIs per cell), each simulated 20 times; every simulated screen has 1,250 enhancers from the
+  real candidate map and **500 planted true effects among 17,156 tested enhancer–gene pairs**, a 35 % decrease each;
+  hits at Benjamini–Hochberg q < 0.1 over the tested pairs. Cost covers the full library (13,189 guides for
+  Gasperini): whole 10x kits and sequencing flow cells (scPower cost function; prices editable). The recommended design
+  is the affordable design with the highest average power. For the Replogle genome-wide screen: 31 designs, 200
+  simulated perturbations.
+* **Estimate cis power** uses a power model trained on simulations of every Gasperini gene (one enhancer with two
+  guides; 50–2,000 cells per guide, 0.5–2× depth, 10–50 % effects); a gene counts as found at the real screen's
+  significance cutoff (p ≤ 8.4 × 10⁻⁴, its 10 % FDR among candidate pairs).
+* **Estimate trans power** uses a power model trained on simulations of CollecTRI regulons in the genome-wide screen
+  (every target changed together; 50–800 cells per perturbation, 0.5–2× depth; hits at q < 0.1 within the set). For
+  the set as a whole, a one-sided Fisher test compares the **proportion of the set that is DE** with the **proportion
+  of the background that is DE** (you set the assumed background proportion); where the real screen's calls are
+  available, a check on matched comparison sets is shown too.
 
-Uses the Gasperini enhancer screen. Nothing needs to be selected first.
-
-1. Click **Open Analysis 1**.
-2. **Dataset overview**: the fraction of all candidate enhancer–gene pairs reaching the target
-   power, and how it changes with cells per guide, depth and expression.
-3. **Gene-level analysis**: pick a gene to see all enhancers tested against it.
-4. **Pair / locus-level analysis**: choose an enhancer, or switch **Locus type** to
-   *Variant (SNP position)* and enter a chromosome and position. You get every gene in the window
-   with its baseline expression, detection rate and power, plus power curves for a selected gene.
-
-Defaults: 50 % assumed decrease, 80 % target power, 200 cells per guide, 1 Mb window.
-
-> A variant is used **only as a genomic coordinate**. The app does not claim that it has a
-> measured or causal effect.
-
-### Analysis 2: Target-program power (TF → regulon / GRN)
-
-1. Click **Open Analysis 2**. The Replogle baseline is selected by default. Use
-   **Change baseline file** to pick another baseline, for example one you fitted yourself.
-2. Choose the **target program source**:
-   * **K562 built-in TF program**: TF targets from ReMap 2022 ChIP-seq peaks near promoters of
-     genes expressed in K562 (Replogle baseline only). You can require more supporting peaks.
-   * **CollecTRI curated regulon**: 1,201 regulators from CollecTRI (Müller-Dott *et al.* 2023),
-     bundled for offline use.
-   * **Custom gene list**: paste or upload gene symbols or Ensembl IDs.
-3. The page reports how many targets reach the target power, how this changes with cells and
-   depth, and which genes were unmatched or filtered out for low expression (default minimum
-   0.1 counts per cell).
-
-### Analysis 3: Screen-wide empirical power
-
-1. Click **Open Analysis 3**. The bundled simulation results load automatically.
-2. Global results come first: the fraction of pairs adequately powered and how it changes with
-   cells per guide and depth (one curve per effect size). Next come the distribution of per-pair
-   power and power by baseline-expression decile.
-3. To inspect one pair, pick an enhancer and a gene, then click **Load selected pair**.
-
-The bundled results are repeated end-to-end PerTurbo simulations of the Gasperini screen in cis
-mode: 7,056 enhancer–gene pairs × 3 effect sizes (10/25/50 %) × 5 cell counts (100–2,000 cells
-per guide) × 3 depths (0.5×/1×/2×), with 30 replicates per design. One design has 29 replicates
-and is labelled provisional. The page reads these precomputed results and does not re-run
-simulations.
+Both models only interpolate between simulated designs and effects. A gene whose expression lies outside the simulated
+range gets **"No estimate"**, never an extrapolated number. Expression is each gene's mean UMIs per cell in the screen.
 
 ---
 
-## How power is calculated
+## Use your own screen
 
-* **Analyses 1 and 2** are analytical and instantaneous. Each gene's expression is modelled as
-  negative-binomial, with gene-specific baseline mean `exp(β₀)` and dispersion `θ` taken from a
-  PerTurbo fit to non-targeting control cells. Power comes from a Wald test of the assumed
-  log fold-change at the chosen number of cells and depth.
-* **Calibration.** Raw analytical power is optimistic compared with the full PerTurbo pipeline
-  (empirical-null p-values + FDR). The app therefore applies effective z-thresholds calibrated
-  against the repeated simulations (`artifacts/*.json`). It applies them only where they match
-  the context: Gasperini cis decrease, and provisionally Gasperini cis increase and Replogle
-  trans decrease. Every result page states which calibration, if any, was applied.
-* **Analysis 3** reports **empirical** power: the fraction of simulated screens in which the pair
-  was detected at FDR ≤ 10 %.
-* **Depth** is entered as *expected modelled counts (UMIs) per cell*, not sequencing reads. The
-  reference depth of each baseline is `Σ exp(β₀)`: about 16,600 for Gasperini and 10,300 for
-  Replogle.
+* **Give its fit.** Fit your screen with PerTurbo (2.0.0rc13 or later) and select its `fitted.h5mu` in any application
+  or in Data Setup (*Import a PerTurbo fit*). The app reads only the stored fit, not the count matrix. Power then comes
+  from the calculator's models with your genes' expression, cells, depth and effect; the models were learned on the
+  reference screens and do not see your fit's gene-specific dispersion or covariates.
+* **Or fit raw data in the app** (Data Setup → *Compute from raw data*) or on the command line:
+  `python scripts/fit_baseline.py --help`. Genome-wide screens need a GPU.
+* **Simulate your own screen** for screen-wide power from your own fit (heavy runs want a GPU):
+
+  ```bash
+  python scripts/simulate_screen.py --fitted run/fitted.h5mu --pairs candidate_pairs.csv --out my_power \
+      --cells 50 100 200 500 --depths 0.5 1 2 --replicates 10 --n-elements 300 --n-planted 60 --device gpu
+  ```
+
+  then *Compare screen designs → Simulation results → Your own screen*, with `my_power/calculator`. The fit, the
+  simulator and the PerTurbo CLI must be the same version; all three are recorded in `run/runtime.json`.
+
+| Your screen | Cis and trans applications | Simulate your own screen (screen-wide power, best design) |
+|---|---|---|
+| **High MOI, cis** (enhancer screens) | yes, from its `fitted.h5mu` | **yes** (`scripts/simulate_screen.py`) |
+| **Low MOI, trans** (one perturbation per cell) | yes, from its `fitted.h5mu` | **not yet**: the command stops with a message; the built-in genome-wide grid was made with research scripts, not a tested user workflow |
+
+**End-to-end example:** `bash examples/user_screen/run_example.sh example_user_screen` fits PerTurbo's teaching subset of
+the Gasperini screen, runs the cis and trans applications on that fit, simulates it at 5 designs and recommends a design
+(CPU only, about an hour; each step writes tables, figures and a `summary.json`).
 
 ---
 
-## Use your own data
+## Reproduce Figure 5
 
-| What you have | What works |
-|---|---|
-| A fitted baseline `.npz` (arrays `beta_0`, `theta`, `gene_names`; gene names stored as strings, not pickled objects) | Select it in **Data Setup** or under **Change baseline file** in Analysis 2. Analysis 2 then works with a custom or CollecTRI gene list. |
-| Raw counts (`.h5ad` / `.h5mu`) | **Data Setup → Compute from raw data**: choose the file, map its count matrix, perturbation column and negative controls, then validate. Fitting the baseline **requires the PerTurbo model package** (see below). |
-| Your own Analysis 3 simulation table | Set `CORTADO_ANALYSIS3_PAIR_POWER=/path/to/table.parquet` before launching. |
-
-Analysis 1 needs element–gene coordinates and per-gene detection rates. These are currently
-bundled for the Gasperini screen only.
-
-### Fit a baseline from your own data
-
-Fitting uses the PerTurbo model (JAX/NumPyro; a GPU is recommended). The model code is **not
-part of this repository yet**; it will be released with the manuscript. Without it, the fitting
-step shows a clear "model package not installed" message. Every other part of the app works
-without it. If you have access to the model package:
+Every panel of Figure 5 and its supplement is drawn from the tables in this repository by the calculator's own
+functions, and the three walkthrough scripts give the same tables as the app:
 
 ```bash
-pip install /path/to/model-package          # provides `import cortado`
-pip install --upgrade "jax[cuda12]"          # optional: NVIDIA GPU support
-python -c "import cortado, jax; print(jax.devices())"
+bash scripts/vignettes/run_figure5.sh figure5_check       # the three walkthroughs + Figure 5 + a table-by-table check
+python scripts/figure5/make_figure5_supplement.py --out figure5_check/figure \
+    --x952 artifacts/gasperini_rc13_x952_effects.csv.gz    # the supplement
 ```
 
-Fits can also be run from the command line:
+The output folder must be new or empty. Optional extras:
 
-```bash
-python scripts/fit_baseline.py --help
-```
+* `scripts/figure5/igv_locus.py` draws panel e with IGV.js (needs `igv.min.js`, Playwright with Chromium, and internet
+  for the hg19 reference); without it, `make_figure5.py` draws its own locus view.
+* `scripts/figure5/luca_layout/` assembles the two Letter pages (needs `pymupdf`, `reportlab`, and Arial or the free
+  Liberation Sans fonts; see its README).
+* `scripts/figure5/cis_model_validation.py`, `cis_model_same_rule.py` and `gene_set_model_check.py` re-check the power
+  models against the simulations; they read the simulation runs, which are not in the repository (they are large);
+  their results are summarised in the tables and legends.
+
+The simulations themselves (hundreds of GPU-hours) are not rerun here: the repository ships their results.
 
 ---
 
-## Repository layout
+## Versions behind the results
 
-```
-app.py                  Home page (entry point)
-run_app.sh              Launcher: sets default data paths, then starts Streamlit
-pages/                  Data Setup and the three analysis pages
-utils_analysis/         Power calculations (NB Wald power, Analyses 1–3, CollecTRI)
-services/               Baseline discovery, background fit jobs, uploads, calibration
-scripts/                fit_baseline.py, validate_power_calibration.py, check_repo_resources.py
-baselines/              Fitted Gasperini and Replogle reference baselines
-artifacts/              Gasperini pair table, gene detection rates, Analysis 3 results, calibrations
-data/                   K562 TF programs and CollecTRI regulons
-tests/                  Automated tests (pytest)
-```
+| Result | PerTurbo | Record |
+|---|---|---|
+| Reference fits (Gasperini at-scale, Replogle genome-wide, K562 essential) | 2.0.0rc13 (commit `39462f9`) | `baselines/*_rc13/provenance.json` |
+| Screen-design simulations (Compare screen designs; Figure 5b–d grid and circles; supplement a–c) | 2.0.0rc12 (`503a97a`) | `artifacts/fig6_rc12_provenance.json` |
+| Cis power model (Figure 5d curves, e–f) | rc13 all-gene simulations | `artifacts/engine_rc12_gasperini_provenance.json` |
+| Gene-set power model (Figure 5g–i; supplement d–h) | rc12 regulon simulations, rc13 expression | `artifacts/engine_rc12_replogle_provenance.json` |
 
-[`data/README.md`](data/README.md) documents the source of each bundled file.
+The same 40 simulated screens analysed with rc12 and with the 2.0.0rc13 release gave near-identical calls (average power
+73.44 vs 73.45 % and 82.06 vs 82.05 %; 2 of 20,000 planted calls differ). `requirements.txt` pins the 2.0.0rc13
+release. [`data/README.md`](data/README.md) describes every bundled file.
 
-### Advanced configuration
+---
 
-`run_app.sh` points the app at the bundled files. To use other files, set any of these
-environment variables before launching. `CORTADO` is the internal name of the PerTurbo JAX
-implementation.
+## Settings
+
+`run_app.sh` points the app at the bundled files. To use others, set these environment variables before launching
+(the earlier names `CORTADO_*` still work):
 
 | Variable | Purpose |
 |---|---|
-| `CORTADO_DATA_ROOT` | Folder scanned for baselines; fit jobs are written here (default `baselines/`) |
-| `CORTADO_GASPERINI_BASELINE`, `CORTADO_REPLOGLE_BASELINE` | Default baselines for the two built-in screens |
-| `CORTADO_GASPERINI_PAIR_TABLE` | Element–gene pair table for Analysis 1 |
-| `CORTADO_GASPERINI_DETECTION_SUMMARY` | Per-gene detection table for Analysis 1 |
-| `CORTADO_GASPERINI_GENOME_BUILD` | Genome build of the pair-table coordinates (e.g. `GRCh38`); needed for variant input |
-| `CORTADO_K562_M2KB_PROGRAMS` | K562 TF program table for Analysis 2 |
-| `CORTADO_ANALYSIS3_PAIR_POWER` | Replacement Analysis 3 simulation table |
-| `CORTADO_GASPERINI_EFFECTS` | Optional observed effect-size table shown as context in Analysis 3 |
+| `PERTURBO_CALC_DATA_ROOT` | Folder scanned for fits; fit jobs are written here (default `baselines/`) |
+| `PERTURBO_CALC_GASPERINI_BASELINE`, `PERTURBO_CALC_REPLOGLE_BASELINE`, `PERTURBO_CALC_K562_ESSENTIAL_BASELINE` | Default fits of the built-in screens |
+| `PERTURBO_CALC_GASPERINI_PAIR_TABLE`, `PERTURBO_CALC_GASPERINI_DETECTION_SUMMARY` | Element–gene pairs and per-gene detection for the cis application |
+| `PERTURBO_CALC_GASPERINI_GENOME_BUILD` | Genome build of the pair-table coordinates (needed for variant input) |
+| `PERTURBO_CALC_K562_M2KB_PROGRAMS` | K562 TF program table for the trans application |
+| `PERTURBO_CALC_FIG6_ARTIFACTS` | Folder with the screen-design simulation tables (default `artifacts/`) |
+| `PERTURBO_CALC_SCREEN_SIMULATION` | Folder of your own screen's simulation results |
+| `PERTURBO_CALC_EMPIRICAL_PAIRS_GASPERINI`, `PERTURBO_CALC_EMPIRICAL_PAIRS_REPLOGLE` | Replacement training tables for the two power models |
 
 ---
 
@@ -211,22 +163,34 @@ implementation.
 
 ```bash
 pip install pytest
-python -m pytest -q
+python -m pytest -q tests
 ```
 
 ---
 
-## Current limitations
+## Limitations
 
-* **Analysis 3** results are bundled for the Gasperini screen in **cis** mode only. Trans-mode and
-  Replogle screen-wide simulations are not yet included.
-* The calibrations for Gasperini cis **increase** and Replogle trans **decrease** are provisional
-  (10 replicates per design). Custom baselines are not calibrated; their results show raw
-  analytical power.
-* Genes are modelled independently. The calculator does not model gene–gene correlation or
-  guide-to-guide differences in knockdown efficiency.
-* CollecTRI regulons are used without sign or evidence filters. The assumed effect direction is
-  the user's choice.
+Power is conditional: it assumes the stated effect occurs and the guides are active. A gene with high predicted power
+and no observed hit is not proof of no effect, and annotated gene sets (regulons, nearby genes) are candidates, not
+confirmed targets. A variant window is a hypothetical locus, not an allele-specific effect.
+
+* **Interpolation.** The cis and trans models interpolate simulated outcomes over expression, cells, depth and effect;
+  dispersion, size-factor spread, MOI, number of controls and the size of the testing family are not inputs. Held-out
+  error per design: about 2.4 points (trans), 1.2–1.7 points (cis). Checked directly on the Gasperini screen, the trans
+  model is conservative (it predicts lower power than direct simulation).
+* **Simulated range.** Inputs are limited to the simulated designs: 50–2,000 cells per guide (cis) and 50–800 cells
+  per perturbation (trans), at most 2× the real depth; genes outside the simulated expression range get "No estimate".
+* **Screen-wide denominators.** Compare screen designs reports a declared sample of true effects (500 planted cis pairs
+  among 1,250 Gasperini enhancers; 13,489 trans pairs for the genome-wide screen) at one effect size (35 % decrease),
+  not every pair of the real screen. The budget optimum is the best of the simulated designs.
+* **Gene-set test.** The test of a set as a whole assumes genes are called independently. Real responses are
+  correlated, so on real calls a plain Fisher test flags unrelated sets more often than it assumes; the app's check on
+  matched comparison sets shows this where real calls are available.
+* **Own screens.** Simulating your own screen supports high-MOI cis screens only (see above).
+* **Observed calls** come from each screen's own testing family and are shown beside predicted power, not as its
+  calibration.
+
+---
 
 ## Citation
 
@@ -237,4 +201,5 @@ If you use this calculator, please cite the PerTurbo manuscript (in preparation)
 
 ## License
 
-[MIT](LICENSE)
+GPL-3.0-or-later, the same as PerTurbo (see `LICENSE` and `NOTICE`). The earlier public release (November 2026) was
+MIT-licensed; that notice is kept in `LICENSES/MIT.txt` and still applies to that release.

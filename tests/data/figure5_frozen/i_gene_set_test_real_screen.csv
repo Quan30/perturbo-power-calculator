@@ -1,0 +1,7 @@
+guide_group,set,set_called,set_size,background_called,background_size,fisher_mlog10p,reference_sets,threshold_mlog10p,p_matched,detected
+chrX.952_top_two,GATA1,22.0,65.0,344.0,13047.0,17.85535140935345,419.0,7.1068591343415655,0.002380952380952381,True
+chrX.952_top_two,MYOD1,5.0,54.0,364.0,13055.0,1.7544815632257145,419.0,7.1068591343415655,0.3,False
+chrX.952_top_two,all 116 regulons of TFs not in the fit,,,,,,,,,0.008620689655172414
+chrX.952_second_two,GATA1,18.0,65.0,247.0,13047.0,15.421925765681562,419.0,5.490147220327695,0.002380952380952381,True
+chrX.952_second_two,MYOD1,1.0,54.0,268.0,13055.0,0.17111841536468703,419.0,5.490147220327695,0.7666666666666667,False
+chrX.952_second_two,all 116 regulons of TFs not in the fit,,,,,,,,,0.017241379310344827

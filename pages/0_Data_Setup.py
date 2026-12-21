@@ -26,8 +26,24 @@ from services.uploads import save_uploaded_dataset
 from services.custom_metadata import inspect_custom_metadata
 from services.file_selection import choose_file, file_label
 from services.interface import show_navigation, show_baseline_summary, show_analysis_support, show_next_analysis, reset_setup
+from utils_analysis.settings import env  # noqa: E402
 
 APP_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _bundled_resources() -> list[tuple[str, bool]]:
+    spec = importlib.util.spec_from_file_location("check_repo_resources", APP_ROOT / "scripts" / "check_repo_resources.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.resource_status()
+
+
+def _show_path(path: Path) -> str:
+    """Display paths relative to the app folder so no machine-specific location is shown."""
+    try:
+        return str(Path(path).resolve().relative_to(APP_ROOT))
+    except ValueError:
+        return str(path)
 
 
 @st.cache_data(show_spinner=False)
@@ -35,18 +51,29 @@ def _discover_baselines_cached(root: str, signature: tuple) -> list[Path]:
     return discover_baselines(Path(root))
 
 
-st.set_page_config(page_title="Data Setup", layout="wide")
-st.title("Data Setup")
-st.write("Choose a fitted PerTurbo reference baseline, or fit one from your own single-cell data. Analysis 3 uses a separate repeated-screen simulation artifact.")
+st.set_page_config(page_title="Use my data", layout="wide")
+st.title("Use my data: import a fit or fit raw data")
+st.markdown(
+    "There are two ways to bring your own screen into the calculator:\n\n"
+    "- **You already have a PerTurbo fit** (`fitted.h5mu`, written by every recent `perturbo` run): "
+    "choose *Import a PerTurbo fit* below, or simply *My screen* under *Fitted screen* in the sidebar of any page. Nothing is "
+    "refitted; the calculator reads the stored fit.\n"
+    "- **You have raw counts** (AnnData/MuData): choose *Compute from raw data*. You map the count matrix, the guide "
+    "assignments and the cell annotations, the app checks them, and then fits PerTurbo's baseline in the background. "
+    "When the job shows *complete*, select its result with *Use completed baseline*; the saved fit is reused from then "
+    "on, also after a restart.\n\n"
+    "Analyses 1 and 2 then use your fit. Screen-wide power (*Compare screen designs*) needs a simulation of your "
+    "screen, which you run locally with `scripts/simulate_screen.py` (README, *Simulate your own screen*); it supports "
+    "high-MOI (cis) screens, not low-MOI (trans) screens yet.")
 active_summary = st.container()
 if message := st.session_state.pop("gpu_activation_message", None):
     st.success(message)
 st.button('Reset this setup', on_click=reset_setup, help='Clear selections and validation in this session. Saved files, fit jobs, and running workers are preserved.')
 show_navigation()
-st.markdown("**1. Choose a dataset → 2. Reuse or fit a baseline → 3. Activate it → 4. Open an analysis.**")
+st.markdown("**1. Choose the dataset type → 2. Import a fit, or fit raw data → 3. Use it → 4. Open an analysis.**")
 with st.expander("How to fit a baseline and find the output"):
     st.write("Bundled Gasperini and Replogle baselines are in baselines/. For custom data, select Compute from raw data, upload or select a file, map its fields, validate, then start a fit. Use the completed job's baseline to activate it.")
-    st.caption("Fitting a new baseline requires the PerTurbo model package; see the README section *Fit a baseline from your own data*.")
+    st.caption("Fitting a new baseline requires the PerTurbo package in the version the calculator installs (requirements.txt); see the README section *Fit a new baseline*.")
 
 def _dataset_changed():
     if st.session_state.get('setup_dataset') == 'Custom':
@@ -62,20 +89,35 @@ dataset = st.selectbox(
     help="Select the raw-data schema and baseline defaults to use.",
 )
 show_analysis_support(dataset)
+with st.expander("Bundled resources"):
+    for relative, present in _bundled_resources():
+        st.write(("✅ " if present else "❌ missing: ") + f"`{relative}`")
+    st.caption("Paths are relative to the app folder. Run `python scripts/check_repo_resources.py` to audit them from the command line.")
+with st.expander("Where baselines come from"):
+    st.write(
+        "A baseline is the fitted control-cell reference model. Running `perturbo` on a screen writes it to "
+        "the output folder (`--out-dir`) as PerTurbo's model bundle: `metadata.json` and `control_fit.npz` "
+        "(`--save-model-params`, on by default). Choose **Import a PerTurbo fit** and give that folder; the "
+        "calculator reads PerTurbo's files directly and does not refit. "
+        "[PerTurbo README](https://github.com/pinellolab/PerTurbo#readme)."
+    )
 with st.expander("Advanced: server data folder"):
-    root = Path(st.text_input("Server data folder", key="setup_root", value=os.environ.get("CORTADO_DATA_ROOT", str(APP_ROOT / "baselines")), help="Folder where fitted baseline files and background fit jobs are stored.")).expanduser()
+    root_text = st.text_input("Server data folder", key="setup_root", value=env("DATA_ROOT", "baselines"), help="Folder where fitted baseline files and background fit jobs are stored. Relative paths are resolved inside the app folder.")
+    root = Path(root_text).expanduser()
+    if not root.is_absolute():
+        root = APP_ROOT / root
 if not root.is_dir():
-    st.info(f"Create `{root}` or choose an existing server folder.")
+    st.info(f"Create `{_show_path(root)}` or choose an existing server folder.")
 
-choice = st.radio("Baseline source", key="setup_baseline_source", options=["Use a fitted baseline", "Compute from raw data"], horizontal=True, help="Reuse existing fitted parameters or start a new reference-model fit from single-cell data.")
+choice = st.radio("Baseline source", key="setup_baseline_source", options=["Use a fitted baseline", "Import a PerTurbo fit", "Compute from raw data"], horizontal=True, help="Reuse a fitted baseline in the server folder, load your own PerTurbo fitted.h5mu or output folder, or start a new reference-model fit from single-cell data.")
 if choice == "Use a fitted baseline":
     files = _discover_baselines_cached(str(root), baseline_catalog_signature(root))
     if files:
-        selected = st.selectbox("Available baseline files", key="setup_existing_baseline", options=files, format_func=file_label, help="Choose a validated baseline parameter file discovered in the server folder.")
-        candidate = Path(choose_file("Baseline parameters", str(selected), {".npz"}, APP_ROOT / "baselines" / "uploads", key="setup_baseline"))
+        selected = st.selectbox("Available baselines", key="setup_existing_baseline", options=files, format_func=file_label, help="Choose a validated baseline discovered in the server folder: a PerTurbo fit folder or a baseline .npz file.")
+        candidate = Path(choose_file("Baseline parameters", str(selected), {".npz", ".h5mu"}, APP_ROOT / "baselines" / "uploads", key="setup_baseline", accept_bundle=True))
     else:
-        st.info("No valid baseline_params.npz files were found in this folder.")
-        candidate = Path(choose_file("Baseline parameters", "", {".npz"}, APP_ROOT / "baselines" / "uploads", key="setup_baseline"))
+        st.info("No valid baselines (PerTurbo fit folders or baseline .npz files) were found in this folder.")
+        candidate = Path(choose_file("Baseline parameters", "", {".npz", ".h5mu"}, APP_ROOT / "baselines" / "uploads", key="setup_baseline", accept_bundle=True))
     if st.button("Use this baseline", type="primary"):
         try:
             info = validate_baseline(candidate)
@@ -84,19 +126,54 @@ if choice == "Use a fitted baseline":
             st.success(f"Selected {info.n_genes:,} genes from {info.path.name}.")
         except Exception as exc:
             st.error(f"Cannot use this baseline: {exc}")
+elif choice == "Import a PerTurbo fit":
+    from utils_analysis.perturbo_bundle import PINNED_PERTURBO_VERSION, describe_bundle, read_perturbo_bundle
+
+    st.write(
+        "Give PerTurbo's **fitted.h5mu** (what `perturbo` writes for every recent run) or, for "
+        "older runs, the output folder of a `perturbo` run (its `--out-dir`). The calculator reads only the stored "
+        "fit, not the count matrix, so large screens load quickly, and it never refits."
+    )
+    st.caption(
+        "A fitted.h5mu carries the fit in `uns['_perturbo']`. An older output folder needs `metadata.json` and "
+        "`control_fit.npz` (from `--save-model-params`) plus `crt_metadata.json` or `covariate_metadata.json` from "
+        "the same run, which record the PerTurbo version. Either way the fit must use observed size factors "
+        "(`--size-factor-mode observed`, the default)."
+    )
+    folder_text = st.text_input("fitted.h5mu or PerTurbo output folder (server path)", key="setup_import_folder",
+                                help="Absolute path on the server, or relative to the app folder.")
+    if folder_text.strip():
+        folder = Path(folder_text.strip()).expanduser()
+        if not folder.is_absolute():
+            folder = APP_ROOT / folder
+        try:
+            bundle = read_perturbo_bundle(folder)
+        except Exception as exc:
+            st.error(f"Cannot import this fit: {exc}")
+        else:
+            st.success(describe_bundle(bundle))
+            if not bundle.matches_pinned_version:
+                st.warning(f"This fit was made with PerTurbo {bundle.perturbo_version}; the calculator is pinned "
+                           f"to {PINNED_PERTURBO_VERSION}.")
+            if not bundle.has_gene_symbols:
+                st.info("No gene symbols in this fit: genes are shown by their identifiers "
+                        f"(for example {bundle.gene_ids[0]}). Target lists must then use the same identifiers.")
+            if st.button("Use this fit", type="primary"):
+                st.session_state["gpu_baseline_path"] = str(bundle.path)
+                st.session_state["gpu_dataset"] = dataset
+                st.success(f"Selected {bundle.n_genes:,} genes from {bundle.path.name}.")
 else:
-    if importlib.util.find_spec("cortado") is None:
+    if importlib.util.find_spec("perturbo") is None:
         st.warning(
-            "Fitting a new baseline needs the PerTurbo model package (`cortado`), which is not installed "
-            "in this environment. All three analyses work with the included Gasperini and Replogle "
-            "baselines. See the README section *Fit a baseline from your own data*."
+            "Fitting a new baseline needs the PerTurbo package (`perturbo`, in the version requirements.txt installs), which is "
+            "not installed in this environment. All three analyses work with the included Gasperini and "
+            "Replogle baselines. See the README section *Fit a new baseline*."
         )
     if dataset == 'Custom':
         st.caption('Custom input can be AnnData (.h5ad) or MuData (.h5mu). Select the count matrix and metadata fields from your file below.')
     else:
         st.caption("Raw Gasperini input is `.h5mu`; the supplied Replogle workflow uses `.h5ad`. Large datasets are faster to access by server path than through your browser.")
     if dataset == "Custom":
-        st.subheader("Step 1 · Select custom AnnData / MuData")
         st.info(
             "Upload or select an external AnnData/MuData, declare its fields, validate it, "
             "then fit a control-only PerTurbo baseline in the background."
@@ -105,6 +182,7 @@ else:
             "Required: raw counts in X or a layer, a perturbation column with identifiable "
             "negative controls, and unique stable gene IDs. Use a server path for multi-GB files."
         )
+        st.subheader("Step 1 · Choose your data file")
         mode = st.radio(
             "Where is the raw file?",
             ["On this server", "Upload from my computer"],
@@ -151,6 +229,7 @@ else:
                     source = saved_path
                     st.caption(f"Selected file: {uploaded.name}")
         mapping = None
+        st.subheader("Step 2 · Map the fields in your file")
         if source is not None and source.is_file():
             try:
                 @st.cache_data(show_spinner=False)
@@ -170,7 +249,6 @@ else:
                 matrices = ([None] if fields["has_x"] else []) + fields["layers"]
                 if not matrices:
                     raise ValueError("No expression matrix was found")
-                st.subheader("Step 2 · Map counts and metadata")
                 selected_matrix = st.selectbox("Raw-count matrix", matrices, format_func=lambda v: "X (main matrix)" if v is None else f"Layer: {v}", index=matrices.index("counts") if "counts" in matrices else 0, key=f"matrix_{field_key}", help="Choose unnormalized integer counts. Layers are listed by name; X is the main matrix.")
                 obs_columns = list(fields["obs"].columns)
                 if not obs_columns:
@@ -229,6 +307,7 @@ else:
                 st.error(f"Could not inspect the selected file: {exc}")
         else:
             st.info("Choose a data file to populate the mapping dropdowns.")
+        st.subheader("Step 3 · Check the data structure")
         validation_key = None
         if mapping is not None and source is not None and source.is_file():
             try:
@@ -288,28 +367,16 @@ else:
                 st.info('Raw-count sample not checked yet. Check again before fitting.')
             st.caption('The count check samples up to 100 control cells. Before optimization, the worker checks every control row used in the fit; unsampled rows have not yet been checked.')
             if st.session_state.get('gpu_custom_count_sample') and not st.session_state.get('gpu_custom_count_error'):
-                max_cells = st.number_input(
-                    "Maximum control cells in baseline fit", key="setup_custom_max",
-                    min_value=100,
-                    value=10000,
-                    step=1000,
-                    help="Only cells matching the selected control rule are eligible.",
-                )
-                steps = st.number_input(
-                    "Control fit steps", key="setup_custom_steps", min_value=100, value=2000, step=100,
-                    help="Number of optimization steps used for the control/reference fit."
-                )
+                st.subheader("Step 4 · Compute the baseline")
                 st.caption(
-                    "Before fitting, the worker checks that the selected matrix contains finite, "
-                    "nonnegative integer counts. The job continues if this browser page reloads."
+                    "The fit runs the released PerTurbo CLI (low MOI, control-anchored, observed size factors, "
+                    "every control cell) and writes PerTurbo's own fit folder, plus the gene means and symbols "
+                    "the calculator shows. The worker first writes a copy of the selected counts with the control "
+                    "rule applied; counts are not changed. The job continues if this browser page reloads."
                 )
                 if st.button("Compute custom baseline", type="primary"):
                     try:
-                        options = {
-                            "max_cells": str(max_cells),
-                            "steps": str(steps),
-                            **custom_mapping_to_options(mapping),
-                        }
+                        options = custom_mapping_to_options(mapping)
                         job = start_fit(
                             Path(source), root / "baseline_jobs", "custom", options
                         )
@@ -319,7 +386,7 @@ else:
                     except Exception as exc:
                         st.error(f"Could not start custom baseline fit: {exc}")
         elif source is not None and not source.is_file():
-            st.warning(f"Custom data file was not found: `{source}`")
+            st.warning(f"Custom data file was not found: `{_show_path(source)}`")
     else:
         suffix = "h5mu" if dataset == "Gasperini" else "h5ad"
         mode = st.radio("Where is the raw file?", ["On this server", "Upload from my computer"], key="setup_builtin_location", horizontal=True, help="Server paths are recommended for large single-cell datasets.")
@@ -349,12 +416,15 @@ else:
                     st.success(f"Saved {candidate.name}; you can now compute its baseline.")
                 if st.session_state.get("gpu_saved_upload") == upload_key and candidate.exists():
                     source = candidate
-        max_cells = st.number_input("Maximum cells in baseline fit", key="setup_builtin_max", min_value=100, value=10000, step=1000, help="Upper limit on cells used to fit the reference model; lower values run faster but may be less stable.")
-        steps = st.number_input("Control fit steps", key=f"setup_builtin_steps_{dataset}", min_value=100, value=2500 if dataset == "Gasperini" else 2000, step=100, help="Number of optimization steps used for the control/reference fit.")
-        st.caption("Fits only the reference model. It may take substantial GPU memory and time; the job continues if this browser page reloads.")
+        st.caption(
+            "Runs the released PerTurbo CLI with the settings of the bundled baselines (every control cell, observed size "
+            "factors, the screen's batch and covariates) and writes PerTurbo's own fit folder. It also runs the CRT on the "
+            "screen (PerTurbo has no control-fit-only mode), so it needs a GPU and can take hours on a genome-wide screen; "
+            "the job continues if this browser page reloads."
+        )
         if st.button("Compute baseline", type="primary", disabled=source is None):
             try:
-                job = start_fit(Path(source), root / "baseline_jobs", dataset.lower(), {"max_cells": str(max_cells), "steps": str(steps)})
+                job = start_fit(Path(source), root / "baseline_jobs", dataset.lower(), {})
                 st.session_state["gpu_fit_job_dir"] = str(job.output_path.parent)
                 st.session_state["gpu_job_choice"] = job.output_path.parent
             except Exception as exc:
@@ -405,7 +475,7 @@ if jobs:
                         st.session_state["gpu_pending_job_choice"] = current
                         st.rerun()
             with st.expander("Job details"):
-                st.write("Source file:", str(job.input_path) if job.input_path else "Unavailable for this older job")
+                st.write("Source file:", _show_path(job.input_path) if job.input_path else "Unavailable for this older job")
                 st.write("Started (UTC):", job.started_at or "Unavailable for this older job")
                 st.write("Job ID:", selected_job_dir.name)
                 if job.options:

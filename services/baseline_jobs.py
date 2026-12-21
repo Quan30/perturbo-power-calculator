@@ -84,7 +84,9 @@ def job_label(job_dir: Path) -> str:
 def read_job(job_dir: Path) -> JobInfo:
     job_dir = Path(job_dir)
     state = json.loads((job_dir / "status.json").read_text())
-    output_path = job_dir / "baseline_params.npz"
+    # Fits made with the PerTurbo CLI write a bundle folder; older jobs wrote baseline_params.npz.
+    legacy = job_dir / "baseline_params.npz"
+    output_path = legacy if legacy.exists() and not (job_dir / "bundle").exists() else job_dir / "bundle"
     if state["status"] == "complete":
         try:
             validate_baseline(output_path)
@@ -130,7 +132,6 @@ def start_fit(input_path: Path, output_dir: Path, dataset: str, options: dict[st
                 "--input", str(input_path), "--output-dir", str(job_dir), "--dataset", dataset]
         allowed_options = {
             "steps",
-            "max_cells",
             "step_size",
             "rna_modality",
             "counts_layer",

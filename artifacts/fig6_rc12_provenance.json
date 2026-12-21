@@ -1,0 +1,425 @@
+{
+ "created_utc": "2026-12-17T13:34:40+00:00",
+ "grids": {
+  "gasperini_cis": {
+   "label": "Gasperini at-scale (cis, high MOI)",
+   "run_folder": "<perturbo_rc12_runs>/grids/gasperini_cis_500",
+   "run_folders": [
+    "<perturbo_rc12_runs>/grids/gasperini_cis_500"
+   ],
+   "replicates": [
+    20
+   ],
+   "grid_points": 42,
+   "planted_pairs": 500,
+   "bh_denominator": [
+    17156
+   ],
+   "lfc": [
+    -0.4307829161
+   ],
+   "spec": {
+    "design_seed": 20261125,
+    "replicates": 20,
+    "lfc": -0.4307829160924542,
+    "grid": [
+     {
+      "cells": 25,
+      "depth": 0.275
+     },
+     {
+      "cells": 50,
+      "depth": 0.275
+     },
+     {
+      "cells": 100,
+      "depth": 0.275
+     },
+     {
+      "cells": 200,
+      "depth": 0.275
+     },
+     {
+      "cells": 500,
+      "depth": 0.275
+     },
+     {
+      "cells": 1000,
+      "depth": 0.275
+     },
+     {
+      "cells": 25,
+      "depth": 0.5
+     },
+     {
+      "cells": 50,
+      "depth": 0.5
+     },
+     {
+      "cells": 100,
+      "depth": 0.5
+     },
+     {
+      "cells": 200,
+      "depth": 0.5
+     },
+     {
+      "cells": 500,
+      "depth": 0.5
+     },
+     {
+      "cells": 1000,
+      "depth": 0.5
+     },
+     {
+      "cells": 25,
+      "depth": 1.0
+     },
+     {
+      "cells": 50,
+      "depth": 1.0
+     },
+     {
+      "cells": 100,
+      "depth": 1.0
+     },
+     {
+      "cells": 200,
+      "depth": 1.0
+     },
+     {
+      "cells": 500,
+      "depth": 1.0
+     },
+     {
+      "cells": 1000,
+      "depth": 1.0
+     },
+     {
+      "cells": 25,
+      "depth": 2.0
+     },
+     {
+      "cells": 50,
+      "depth": 2.0
+     },
+     {
+      "cells": 100,
+      "depth": 2.0
+     },
+     {
+      "cells": 200,
+      "depth": 2.0
+     },
+     {
+      "cells": 500,
+      "depth": 2.0
+     },
+     {
+      "cells": 1000,
+      "depth": 2.0
+     },
+     {
+      "cells": 25,
+      "depth": 3.0
+     },
+     {
+      "cells": 50,
+      "depth": 3.0
+     },
+     {
+      "cells": 100,
+      "depth": 3.0
+     },
+     {
+      "cells": 200,
+      "depth": 3.0
+     },
+     {
+      "cells": 500,
+      "depth": 3.0
+     },
+     {
+      "cells": 1000,
+      "depth": 3.0
+     },
+     {
+      "cells": 25,
+      "depth": 4.0
+     },
+     {
+      "cells": 50,
+      "depth": 4.0
+     },
+     {
+      "cells": 100,
+      "depth": 4.0
+     },
+     {
+      "cells": 200,
+      "depth": 4.0
+     },
+     {
+      "cells": 500,
+      "depth": 4.0
+     },
+     {
+      "cells": 1000,
+      "depth": 4.0
+     },
+     {
+      "cells": 25,
+      "depth": 5.5
+     },
+     {
+      "cells": 50,
+      "depth": 5.5
+     },
+     {
+      "cells": 100,
+      "depth": 5.5
+     },
+     {
+      "cells": 200,
+      "depth": 5.5
+     },
+     {
+      "cells": 500,
+      "depth": 5.5
+     },
+     {
+      "cells": 1000,
+      "depth": 5.5
+     }
+    ],
+    "n_elements": 1250,
+    "n_planted": 500,
+    "cli_flags": [
+     "--modality-key",
+     "gene",
+     "--perturbation-modality-key",
+     "guide",
+     "--perturbation-element-varm-key",
+     "guide_intended_target_pairs",
+     "--perturbation-element-names-uns-key",
+     "intended_targets",
+     "--library-size-key",
+     "total_umis",
+     "--size-factor-mode",
+     "observed",
+     "--continuous-covariates",
+     "total_umis",
+     "percent_mito",
+     "--batch-covariate",
+     "prep_batch",
+     "--crt",
+     "--crt-only",
+     "--crt-pool",
+     "all-cells",
+     "--crt-mechanism",
+     "propensity",
+     "--crt-tail-families",
+     "saddlepoint",
+     "--crt-saddlepoint-only",
+     "--crt-allow-unconverged-baseline",
+     "--num-steps-control",
+     "2500",
+     "--num-steps-betas",
+     "300",
+     "--no-save-model-params"
+    ]
+   },
+   "perturbo_version": "2.0.0rc12",
+   "reference_screen": {
+    "source": "GSE120861_at_scale_screen.h5mu",
+    "mean_umis_per_cell": 18180.89892149486,
+    "median_umis_per_cell": 17137.0,
+    "n_cells": 207324,
+    "n_units": 13189,
+    "unit_name": "guides",
+    "units_per_cell_mean": 30.114989099187746
+   },
+   "previous_grid": {
+    "run_folders": [
+     "<perturbo_rc12_runs>/grids/gasperini_cis_grid",
+     "<perturbo_rc12_runs>/grids/gasperini_cis_grid_depth"
+    ],
+    "planted_pairs": 200,
+    "note": "the 200-pair grid used until 7 Dec 2026; same design seed (its 200 planted pairs are the first 200 here)"
+   }
+  },
+  "gwps_trans": {
+   "label": "Replogle K562 GWPS (trans, low MOI)",
+   "run_folder": "<perturbo_rc12_runs>/grids/replogle_trans_grid",
+   "run_folders": [
+    "<perturbo_rc12_runs>/grids/replogle_trans_grid",
+    "<perturbo_rc12_runs>/grids/replogle_trans_grid_depth"
+   ],
+   "replicates": [
+    20
+   ],
+   "grid_points": 31,
+   "planted_pairs": 13489,
+   "bh_denominator": [
+    1814560
+   ],
+   "lfc": [
+    -0.4307829161
+   ],
+   "spec": {
+    "design_seed": 20261125,
+    "replicates": 20,
+    "lfc": -0.4307829160924542,
+    "grid": [
+     {
+      "cells": 25,
+      "depth": 1.0
+     },
+     {
+      "cells": 50,
+      "depth": 1.0
+     },
+     {
+      "cells": 100,
+      "depth": 1.0
+     },
+     {
+      "cells": 200,
+      "depth": 1.0
+     },
+     {
+      "cells": 500,
+      "depth": 1.0
+     },
+     {
+      "cells": 1000,
+      "depth": 1.0
+     },
+     {
+      "cells": 2000,
+      "depth": 1.0
+     },
+     {
+      "cells": 200,
+      "depth": 0.5
+     },
+     {
+      "cells": 200,
+      "depth": 2.0
+     }
+    ],
+    "n_targets": 200,
+    "cli_flags": [
+     "--perturbation-key",
+     "gene_transcript",
+     "--control-substring",
+     "non-targeting",
+     "--library-size-key",
+     "UMI_count",
+     "--batch-covariate",
+     "gem_group",
+     "--size-factor-mode",
+     "observed",
+     "--max-control-cells",
+     "1000000000",
+     "--crt",
+     "--crt-mechanism",
+     "propensity",
+     "--crt-tail-families",
+     "saddlepoint",
+     "--crt-saddlepoint-only",
+     "--crt-polish-baseline",
+     "--crt-allow-unconverged-baseline",
+     "--no-save-model-params",
+     "--num-steps-control",
+     "2500",
+     "--num-steps-betas",
+     "300"
+    ]
+   },
+   "perturbo_version": "2.0.0rc12",
+   "reference_screen": {
+    "source": "gwps_obs_only.h5ad",
+    "mean_umis_per_cell": 11877.92306810791,
+    "median_umis_per_cell": 11499.0,
+    "n_cells": 1989578,
+    "n_units": 11187,
+    "unit_name": "perturbations",
+    "units_per_cell_mean": 1.0
+   }
+  }
+ },
+ "regulons": {
+  "gwps": {
+   "label": "Replogle K562 GWPS",
+   "run_folder": "<perturbo_rc12_runs>/regulon_native_gwps48",
+   "regulons": 89,
+   "cells_per_guide": [
+    50,
+    100,
+    200,
+    400,
+    800,
+    1600
+   ],
+   "batches": {
+    "batch_key": "gem_group",
+    "n_levels_in_screen": 267,
+    "chosen": "see run folder",
+    "n_source_cells": 368417
+   },
+   "design": "fixed lnFC -0.25 on every target, one ideal guide, 2,000 controls, 50 replicates, BH q<0.10 within each regulon"
+  },
+  "k562_essential": {
+   "label": "Replogle K562 essential",
+   "run_folder": "<perturbo_rc12_runs>/regulon_native",
+   "regulons": 88,
+   "cells_per_guide": [
+    50,
+    100,
+    200,
+    400,
+    800,
+    1600
+   ],
+   "batches": null,
+   "design": "fixed lnFC -0.25 on every target, one ideal guide, 2,000 controls, 50 replicates, BH q<0.10 within each regulon"
+  }
+ },
+ "effect_anchors": {
+  "runs": [
+   "<perturbo_rc12_runs>/grids/gasperini_cis_500",
+   "<perturbo_rc12_runs>/grids/gasperini_cis_500_eff10",
+   "<perturbo_rc12_runs>/grids/gasperini_cis_500_eff20",
+   "<perturbo_rc12_runs>/grids/gasperini_cis_500_eff50"
+  ],
+  "effects_percent": [
+   10.0,
+   20.0,
+   35.0,
+   50.0
+  ],
+  "per_pair_file": "fig6_rc12_effect_anchor_pairs.csv.gz",
+  "design": "the screen-design grid's planted pairs and settings at other lnFC; only the listed cells x depth points"
+ },
+ "regulon_effects": {
+  "lfc": [
+   -1.0,
+   -0.5,
+   -0.4308,
+   -0.25,
+   -0.1,
+   0.1,
+   0.25,
+   0.5,
+   1.0
+  ],
+  "depth": [
+   0.5,
+   1.0,
+   2.0
+  ],
+  "design": "as the regulon heatmap (one ideal guide, 2,000 controls, 50 replicates, BH q<0.10 within each regulon), every target at the given lnFC; same seed as the lnFC -0.25 run"
+ },
+ "perturbo": "PerTurbo v2.0.0rc12 (fits, simulator, CLI)"
+}

@@ -1,0 +1,218 @@
+{
+ "created_utc": "2026-12-01T08:59:36+00:00",
+ "perturbo": "PerTurbo 2.0.0rc13 build 39462f9 (simulator, CLI); baseline = the bundled Gasperini fit",
+ "runs": [
+  {
+   "run": "<perturbo_rc12_runs>/grids/gasperini_allgene_engine_dec10",
+   "lfc": -0.10536051565782628,
+   "p_cutoff": 0.000839086169537862,
+   "replicates": [
+    10
+   ],
+   "null_fpr_p05": [
+    0.04309859154929578,
+    0.050669965740388276
+   ]
+  },
+  {
+   "run": "<perturbo_rc12_runs>/grids/gasperini_allgene_engine_dec25",
+   "lfc": -0.2876820724517809,
+   "p_cutoff": 0.000839086169537862,
+   "replicates": [
+    10
+   ],
+   "null_fpr_p05": [
+    0.04197183098591549,
+    0.05044918157594214
+   ]
+  },
+  {
+   "run": "<perturbo_rc12_runs>/grids/gasperini_allgene_engine_dec50",
+   "lfc": -0.6931471805599453,
+   "p_cutoff": 0.000839086169537862,
+   "replicates": [
+    10
+   ],
+   "null_fpr_p05": [
+    0.04416444613627712,
+    0.05086791016368482
+   ]
+  },
+  {
+   "run": "<perturbo_rc12_runs>/grids/gasperini_allgene_engine_inc10",
+   "lfc": 0.09531017980432493,
+   "p_cutoff": 0.000839086169537862,
+   "replicates": [
+    10
+   ],
+   "null_fpr_p05": [
+    0.042059383326988956,
+    0.05068138561096308
+   ]
+  },
+  {
+   "run": "<perturbo_rc12_runs>/grids/gasperini_allgene_engine_inc25",
+   "lfc": 0.22314355131420976,
+   "p_cutoff": 0.000839086169537862,
+   "replicates": [
+    10
+   ],
+   "null_fpr_p05": [
+    0.042371526456033495,
+    0.05070422535211268
+   ]
+  },
+  {
+   "run": "<perturbo_rc12_runs>/grids/gasperini_allgene_engine_inc50",
+   "lfc": 0.4054651081081644,
+   "p_cutoff": 0.000839086169537862,
+   "replicates": [
+    10
+   ],
+   "null_fpr_p05": [
+    0.043897982489531785,
+    0.05059002664636467
+   ]
+  }
+ ],
+ "rows": 43416,
+ "genes": 13135,
+ "expression_groups": 400,
+ "lfc": [
+  -0.6931471805599453,
+  -0.2876820724517809,
+  -0.10536051565782628,
+  0.09531017980432493,
+  0.22314355131420976,
+  0.4054651081081644
+ ],
+ "cells_per_guide": [
+  50,
+  100,
+  200,
+  500,
+  1000,
+  2000
+ ],
+ "depth": [
+  0.5,
+  1.0,
+  2.0
+ ],
+ "decision": "p <= 0.000839 in a simulated screen (the real Gasperini screen's cis cutoff at BH q < 0.1; all-gene design: one enhancer, 2 guides, 10,000 controls; 10 screens per design)",
+ "expression_axis": "beta_0 of the Gasperini fit (exp(beta_0) = the engine's baseline mean)",
+ "effect_interpolation": "signal slope: z = s * |lfc| - z_alpha, s interpolated between simulated effects",
+ "holdout": {
+  "held_out": "200 cells per guide",
+  "n_groups": 7236,
+  "n_outside_support": 0,
+  "group_mean_abs_error": 0.057237473007691844,
+  "design_mean_abs_error": 0.01720940105649312,
+  "design_max_abs_error": 0.035472303670870745
+ },
+ "holdout_depth": {
+  "held_out": "1x depth",
+  "n_groups": 14472,
+  "n_outside_support": 0,
+  "group_mean_abs_error": 0.040734925560346365,
+  "design_mean_abs_error": 0.01185012169457746,
+  "design_max_abs_error": 0.02305082396585556
+ },
+ "holdout_effect": {
+  "held_out": "25 % effect (both directions)",
+  "n_groups": 14472,
+  "n_outside_support": 0,
+  "group_mean_abs_error": 0.027286399212005315,
+  "design_mean_abs_error": 0.01567516683045393,
+  "design_max_abs_error": 0.04527528400327285
+ },
+ "figure_6de_check": {
+  "run": "<perturbo_rc12_runs>/grids/gasperini_allgene_rc13",
+  "lfc": -0.4307829160924542,
+  "replicates": [
+   50
+  ],
+  "designs": [
+   {
+    "cells_per_guide": 50,
+    "depth": 1.0,
+    "genes": 13135,
+    "gene_mean_abs_error": 0.032056399755911597,
+    "mean_power_simulated": 0.17702169775409216,
+    "mean_power_model": 0.18906671473802011,
+    "share_ge_80_simulated": 0.09539398553483061,
+    "share_ge_80_model": 0.08359345260753712
+   },
+   {
+    "cells_per_guide": 100,
+    "depth": 1.0,
+    "genes": 13135,
+    "gene_mean_abs_error": 0.035599587128631156,
+    "mean_power_simulated": 0.31101941377997716,
+    "mean_power_model": 0.310788102671705,
+    "share_ge_80_simulated": 0.20289303387894936,
+    "share_ge_80_model": 0.18484963837076512
+   },
+   {
+    "cells_per_guide": 200,
+    "depth": 1.0,
+    "genes": 13135,
+    "gene_mean_abs_error": 0.035183517135583244,
+    "mean_power_simulated": 0.4611800532927294,
+    "mean_power_model": 0.45498966220795556,
+    "share_ge_80_simulated": 0.351655881233346,
+    "share_ge_80_model": 0.3300342596117244
+   },
+   {
+    "cells_per_guide": 500,
+    "depth": 0.5,
+    "genes": 13135,
+    "gene_mean_abs_error": 0.03188531728246303,
+    "mean_power_simulated": 0.5099748762847355,
+    "mean_power_model": 0.5101262409653406,
+    "share_ge_80_simulated": 0.4065473924628854,
+    "share_ge_80_model": 0.3924628854206319
+   },
+   {
+    "cells_per_guide": 500,
+    "depth": 1.0,
+    "genes": 13135,
+    "gene_mean_abs_error": 0.03080423069494463,
+    "mean_power_simulated": 0.6387894937190712,
+    "mean_power_model": 0.6337844046139302,
+    "share_ge_80_simulated": 0.5547011800532927,
+    "share_ge_80_model": 0.5343738104301484
+   },
+   {
+    "cells_per_guide": 500,
+    "depth": 2.0,
+    "genes": 13135,
+    "gene_mean_abs_error": 0.03192851801447245,
+    "mean_power_simulated": 0.7423281309478492,
+    "mean_power_model": 0.7410382098045576,
+    "share_ge_80_simulated": 0.674229158736201,
+    "share_ge_80_model": 0.6514655500570994
+   },
+   {
+    "cells_per_guide": 1000,
+    "depth": 1.0,
+    "genes": 13135,
+    "gene_mean_abs_error": 0.025081087183946242,
+    "mean_power_simulated": 0.7394137799771603,
+    "mean_power_model": 0.7371230496236014,
+    "share_ge_80_simulated": 0.669889607917777,
+    "share_ge_80_model": 0.6582413399314808
+   },
+   {
+    "cells_per_guide": 2000,
+    "depth": 1.0,
+    "genes": 13135,
+    "gene_mean_abs_error": 0.024282882651565002,
+    "mean_power_simulated": 0.8134541301865245,
+    "mean_power_model": 0.8142281044747428,
+    "share_ge_80_simulated": 0.7544727826417967,
+    "share_ge_80_model": 0.7412257327750286
+   }
+  ]
+ }
+}

@@ -1,39 +1,50 @@
 # Bundled data
 
-Everything the app needs is included, so it runs offline right after installation.
-Raw single-cell datasets are **not** included.
+Everything the app needs is included, so it runs offline right after installation. Raw single-cell datasets are
+**not** included: give your own screen as PerTurbo's `fitted.h5mu`, or a raw `.h5ad`/`.h5mu` to fit (Data Setup).
 
-## `baselines/`: fitted reference baselines
+## `baselines/`: reference fits
 
-PerTurbo control-only fits (negative-binomial baseline mean `beta_0` and dispersion `theta` per gene).
+PerTurbo 2.0.0rc13 (commit `39462f9`) fits of three public K562 screens, read by Analyses 1–2 and Data Setup. Each
+folder holds the control fit (`control_fit.npz`, `metadata.json`: baseline mean `beta_0`, dispersion `theta`, size
+factors and covariates), `gene_symbols.csv`, `expression_reference.csv` (each gene's mean UMIs per cell in the screen)
+and `provenance.json` (PerTurbo version and commit, command, checksum of the fitted file). See `baselines/README.md`.
 
-| File | Screen | Genes |
+| Folder | Screen | Genes |
 |---|---|---|
-| `gasperini_baseline_params.npz` | Gasperini *et al.* 2019, K562 enhancer screen, high MOI (GEO GSE120861, at-scale) | 13,135 |
-| `replogle_baseline_params.npz` | Replogle *et al.* 2022, K562 Perturb-seq, low MOI (non-targeting control cells) | 8,248 |
+| `gasperini_atscale_rc13/` | Gasperini *et al.* 2019, K562 enhancer screen, high MOI (GEO GSE120861, at-scale; 207,324 cells) | 13,135 |
+| `replogle_gwps_rc13/` | Replogle *et al.* 2022, K562 genome-wide Perturb-seq, low MOI | 8,248 |
+| `replogle_k562_essential_rc13/` | Replogle *et al.* 2022, K562 essential-gene screen, low MOI (labelled comparison) | 8,563 |
 
-`exp(beta_0)` is the model-expected count per cell at the baseline's reference depth. It is not
-TPM and not an observed wild-type mean.
+## `artifacts/`: simulation results, power models and reference tables
 
-## `artifacts/`: reference tables, simulation results and calibrations
-
-| File | Used by | Content |
+| File(s) | Used by | Content |
 |---|---|---|
-| `GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz` | Analysis 1 | Gasperini enhancer (gRNA group)–gene pairs with coordinates, from GEO GSE120861 |
+| `fig6_rc12_grid_summary.csv`, `fig6_rc12_pair_power.parquet`, `fig6_rc12_provenance.json` | Analysis 3, Figure 5b–d | Repeated PerTurbo 2.0.0rc12 simulations of the screens at every design: Gasperini cis, 42 designs (25–1,000 cells per guide × 5K–100K UMIs per cell), 500 planted true effects among 17,156 tested enhancer–gene pairs, 20 screens per design; Replogle genome-wide trans, 31 designs |
+| `fig6_rc12_effect_anchors.csv`, `fig6_rc12_effect_anchor_pairs.csv.gz` | Analysis 3, Figure 5d | The same Gasperini design simulated at 10, 20 and 50 % decreases (the circles in d), overall and per planted pair |
+| `fig6_rc12_regulon_*` | Analysis 2, Figure 5 supplement d, h | Regulon simulations in the genome-wide and essential screens: every target of a CollecTRI regulon changed together, 50 screens per design |
+| `engine_rc12_gasperini_pairs.parquet`, `engine_rc12_gasperini_provenance.json` | Analysis 1, Figure 5d curves, e–f | Training table of the cis power model: PerTurbo 2.0.0rc13 simulations of every Gasperini gene (one enhancer with 2 guides; 50–2,000 cells per guide, 0.5–2× depth, 10/25/50 % decreases and increases) |
+| `engine_rc12_replogle_pairs.parquet`, `engine_rc12_replogle_provenance.json` | Analysis 2, Figure 5g–i | Training table of the gene-set power model (rc12 genome-wide regulon simulations; 50–800 cells per perturbation, 0.5–2× depth) |
+| `allgene_rc12_*` | Analysis 1 (context) | Per-gene cis power of every Gasperini gene at a 35 % decrease (all-gene simulations, 50 screens per design) |
+| `analysis3_*_like_rc11*` | fallback only | Earlier rc11 design grids, used only if the tables above are missing |
+| `GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz` | Analysis 1 | Gasperini enhancer (guide group)–gene pairs with coordinates, from GEO GSE120861 |
+| `gasperini_gene_models.parquet`, `gasperini_element_coverage.csv` | Analysis 1, Figure 5e–f | Gene models and per-enhancer coverage (cells per guide) for the locus view |
 | `gene_detection_summary.parquet` | Analysis 1 | Per gene: number and fraction of Gasperini cells with ≥ 1 count |
-| `analysis3_pair_power.parquet` | Analysis 3 | Empirical power from repeated PerTurbo simulations of the Gasperini screen, cis mode: 7,056 enhancer–gene pairs × effect 10/25/50 % × 100–2,000 cells per guide × depth 0.5/1/2×, 30 replicates per design, detection at FDR ≤ 10 % |
-| `gasperini_cis_power_calibration.json` | Analysis 1 | Effective z-threshold calibrating analytical power to simulations (Gasperini, cis, decrease) |
-| `gasperini_cis_increase_power_calibration_10rep.json` | Analysis 1 | Same for cis increases (provisional, 10 replicates) |
-| `replogle_trans_decrease_power_calibration_10rep.json` | Analysis 2 | Same for Replogle trans decreases (provisional, 10 replicates) |
-| `calibration_pilot_summary_10rep.csv` | Analysis 3 | Held-out validation metrics of the provisional calibrations |
+| `gasperini_rc13_observed_cis.parquet` (+ rc12) | Analysis 1 | Observed cis results of the real screen (the reference fit), shown beside predicted power |
+| `gasperini_rc13_x952_effects.csv.gz` | Analysis 2, Figure 5h–i | Observed effects of the two GATA1-enhancer guide groups (chrX.952) on every tested gene |
+| `regulon_observed_*` | Analysis 2 | Observed recovery of each regulon in the real screens |
+| `figure5_validation/` | Figure 5 legend (d, g–h) | Summaries of two checks that need the full simulation runs: panel d under one detection rule, and the gene-set model simulated directly on Gasperini (see its README) |
 
-The calibration files can be regenerated from simulation output with
-`scripts/validate_power_calibration.py`.
+Each `.json` next to a table records how it was made. In the public repository, provenance files name the run
+folders of the simulations as `<perturbo_rc12_runs>/...`: those runs are not part of the repository (they are large);
+the tables keep their results. `fig6_*` and `engine_rc12_*` are historical file names: the figure is Figure 5 of the
+manuscript, and the Gasperini model was rebuilt with rc13.
 
-## `data/`: target programs for Analysis 2
+## `data/`: gene sets for Analysis 2
 
 | File | Content |
 |---|---|
-| `K562_M2Kb_replogle_programs.parquet` | K562 TF → target programs. Targets are genes with a TF ChIP-seq peak (ReMap 2022) within 2 kb of the promoter that are expressed in K562 (ENCODE RNA-seq), restricted to TFs perturbed in Replogle *et al.* 2022. Includes the number of supporting peaks. |
-| `collectri_programs.tsv` | Human CollecTRI regulons (Müller-Dott *et al.* 2023) from OmniPath: 62,404 unique TF–target pairs across 1,201 regulators. Self-edges and blank IDs removed, complexes kept intact, no sign or evidence filter. |
-| `collectri_provenance.json` | Download URL, date (2026-10-28) and SHA-256 checksum of the raw OmniPath export used to build `collectri_programs.tsv` |
+| `collectri_programs.tsv` | Human CollecTRI regulons (Müller-Dott *et al.* 2023) from OmniPath: TF–target pairs, self-edges and blank IDs removed, complexes kept, no sign or evidence filter |
+| `collectri_raw_2026-10-28.tsv`, `collectri_provenance.json` | The raw OmniPath export (download date 2026-10-28) and its URL and SHA-256 checksum |
+| `K562_M2Kb_replogle_programs.parquet` | K562 TF → target programs: genes with a TF ChIP-seq peak (ReMap 2022) within 2 kb of the promoter that are expressed in K562 (ENCODE RNA-seq), for TFs perturbed in Replogle *et al.* 2022 |
+| `examples/` (development copy only) | A small Replogle subset for testing fits; the public repository uses `examples/user_screen/` instead |

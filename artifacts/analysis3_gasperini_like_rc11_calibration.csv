@@ -1,0 +1,4 @@
+name,depth_factor,n_null_pairs,fpr_p05,bh_q10_null_calls,detection_rule
+cpeMIX_depth0.5,0.5,788100,0.05008882121558178,33,gas: finite p; BH over positive pairs + equal-size random NTC sample (seed 0); detected = q < 0.1
+cpeMIX_depth1,1.0,788100,0.04998350463139196,33,gas: finite p; BH over positive pairs + equal-size random NTC sample (seed 0); detected = q < 0.1
+cpeMIX_depth2,2.0,788100,0.04962060652201497,51,gas: finite p; BH over positive pairs + equal-size random NTC sample (seed 0); detected = q < 0.1

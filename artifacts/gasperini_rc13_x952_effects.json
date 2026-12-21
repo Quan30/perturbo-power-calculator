@@ -1,0 +1,9 @@
+{
+ "created": "2026-12-02 (export), added to the app on 2026-12-07",
+ "script": "scripts/rc13/export_gasperini_x952.py",
+ "fit": "Gasperini at-scale screen, PerTurbo 2.0.0rc13 build 39462f9 (Logan's locked manuscript fit, as gasperini_rc13_observed_cis); fit checksum not re-checked for this file",
+ "guide_groups": ["chrX.952_top_two", "chrX.952_second_two"],
+ "rows_per_group": 13135,
+ "columns": {"posterior_mean": "natural-log fold change", "q_global": "BH over every test of the screen"},
+ "called_q_lt_0.1": {"chrX.952_top_two": 369, "chrX.952_second_two": 269}
+}

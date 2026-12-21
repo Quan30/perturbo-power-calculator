@@ -1,0 +1,23 @@
+{
+  "file": "expression_reference.csv",
+  "quantity": "population_mean_umis = mean over control-fit cells of exp(beta_0 + size_factor + covariates @ covariate_coef), at 1x depth",
+  "perturbo_version": "2.0.0rc12",
+  "covariate_transform": "perturbo.core.apply_covariate_transform",
+  "covariate_features": [
+    "total_umis",
+    "percent_mito",
+    "batch:prep_batch=prep_batch_2"
+  ],
+  "cells": 207324,
+  "population": "every cell of the control fit (all cells)",
+  "source": "<data>/gasperini_atscale/GSE120861_at_scale_screen.h5mu",
+  "size_factor_check_max_abs_diff": 0.0,
+  "ratio_population_mean_to_exp_beta_0": {
+    "median": 1.1590409384792324,
+    "p05": 1.0364410052652628,
+    "p95": 1.3388598187483753
+  },
+  "sum_population_mean_umis": 18230.723242667314,
+  "sum_exp_beta_0": 15957.0264256493,
+  "written_utc": "2026-11-30T13:25:45+00:00"
+}

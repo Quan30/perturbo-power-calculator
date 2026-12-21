@@ -1,0 +1,60 @@
+{
+ "created_utc": "2026-12-02T11:49:14+00:00",
+ "perturbo": "PerTurbo v2.0.0rc12 (simulator, CLI; regulon runs), expression axis from the rc13 GWPS baseline",
+ "baseline": "<calculator>/baselines/replogle_gwps_rc13",
+ "runs": [
+  "<perturbo_rc12_runs>/regulon_native_gwps48",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc+0.1",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc+0.25",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc+0.5",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc+1",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.1",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.25_d0.5",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.25_d2",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.4308",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.4308_d0.5",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.4308_d2",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.5",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.5_d0.5",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-0.5_d2",
+  "<perturbo_rc12_runs>/regulon_lfc/gwps_lfc-1"
+ ],
+ "rows": 180675,
+ "rows_per_regulon_target": 1119150,
+ "targets": 2409,
+ "lfc": [
+  -1.0,
+  -0.5,
+  -0.4308,
+  -0.25,
+  -0.1,
+  0.1,
+  0.25,
+  0.5,
+  1.0
+ ],
+ "cells_per_guide": [
+  50,
+  100,
+  200,
+  400,
+  800
+ ],
+ "depth": [
+  0.5,
+  1.0,
+  2.0
+ ],
+ "decision": "BH q < 0.10 within each CollecTRI regulon, per simulated screen (50 per design)",
+ "expression_axis": "beta_0 of the GWPS fit (exp(beta_0) = the engine's baseline mean)",
+ "holdout": {
+  "held_out_cells_per_guide": 200,
+  "n_pairs": 36135,
+  "n_outside_support": 0,
+  "pair_mean_abs_error": 0.050744791081442094,
+  "pair_median_abs_error": 0.03699713517342307,
+  "design_mean_abs_error": 0.027783724808475404,
+  "design_max_abs_error": 0.04302511654107466,
+  "calibration_max_abs_gap": 0.09183219144736776
+ }
+}
