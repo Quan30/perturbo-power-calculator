@@ -136,7 +136,7 @@ def test_dash_prefixed_expression_reaches_worker_parser(tmp_path, monkeypatch):
     monkeypatch.setattr(os, 'kill', lambda pid, signal: None)
     job = start_fit(source, tmp_path / 'jobs', 'custom', {'perturbation_column': 'guide', 'control_value': '-targeting', 'control_match': 'contains'})
     received = []
-    monkeypatch.setattr(fit_baseline, 'fit_custom', lambda source, output, options: received.append(options))
+    monkeypatch.setattr(fit_baseline, 'fit', lambda dataset, source, output, options: received.append(options))
     monkeypatch.setattr(sys, 'argv', launches[0][2:])
     fit_baseline.main()
     assert received[0]['control_value'] == '-targeting'

@@ -15,7 +15,7 @@ def _write_baseline(path, beta_0):
         path,
         beta_0=beta_0,
         theta=np.ones_like(beta_0),
-        gene_names=np.asarray([f"g{i}" for i in range(len(beta_0))], dtype=object),
+        gene_names=np.asarray([f"g{i}" for i in range(len(beta_0))], dtype=str),
         size_factors=np.zeros(4),
     )
 
@@ -45,7 +45,9 @@ def test_depth_conversion_rejects_nonpositive_or_nonfinite_values(counts, refere
 
 def test_pages_present_absolute_counts_not_relative_percentage():
     root = __import__("pathlib").Path(__file__).resolve().parents[1]
+    # depth is chosen in the shared design box as absolute UMIs per cell (with its multiple of the real screen)
+    assert 'UMIs per cell ({d:g}× the real screen)' in (root / "services" / "design.py").read_text(encoding="utf-8")
     for relative in ["pages/analysis1_cis_power.py", "pages/analysis2_target_program.py"]:
         text = (root / relative).read_text(encoding="utf-8")
-        assert "Expected counts per cell" in text
+        assert "shared_design.design_controls(" in text
         assert '"Relative sequencing depth (%)"' not in text

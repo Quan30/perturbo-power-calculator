@@ -1,0 +1,18 @@
+{
+ "created_utc": "2026-11-26T14:26:23+00:00",
+ "fit": "<perturbo_rc12_runs>/gasperini_atscale_effects",
+ "perturbo": "PerTurbo v2.0.0rc12 (full at-scale Gasperini fit)",
+ "pair_table": "GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz",
+ "excluded_groups": [
+  "NTC",
+  "TSS",
+  "positive_ctrl"
+ ],
+ "candidate_pairs": 138057,
+ "pairs_in_fit": 84595,
+ "pairs_tested": 84595,
+ "significant_q_lt_0.1": 721,
+ "effect": "posterior_mean (natural-log fold change)",
+ "q_value": "BH over the candidate cis pairs of crt_saddlepoint_p_value",
+ "q_screen_wide": "crt_saddlepoint_q_value from the fit (BH over every element x gene pair)"
+}

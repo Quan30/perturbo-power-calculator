@@ -1,0 +1,63 @@
+{
+ "name": "figure5",
+ "title": "Figure 5: the Gasperini K562 enhancer screen as the worked example of all three applications",
+ "notes": "Read by the app's defaults, the vignettes (--config figure5) and scripts/figure5/make_figure5.py (utils_analysis/figure5_example.py). Change a value here, not in a script.",
+ "target_power": 0.8,
+ "baseline": {
+  "path": "baselines/gasperini_atscale_rc13",
+  "source_fit_sha256": "dff9c8a50a01656898415734b3b3a9fe459e0ac353a00139c5f8edec04c1eeb8",
+  "perturbo_commit": "39462f979dec11e6b4bdfbb63e079ea0e1d7fc80"
+ },
+ "screen_design": {
+  "screen": "gasperini_cis",
+  "effect_percent": 35,
+  "direction": "decrease",
+  "budget_usd": 50000,
+  "expression_groups": 5,
+  "min_umis": 0.0,
+  "detection": "BH q < 0.1 over all tested candidate pairs of the simulated screen"
+ },
+ "cis": {
+  "element": "chr1.11573_top_two",
+  "label": "PPP2R5A enhancer",
+  "window_bp": 1000000,
+  "effect_percent": 35,
+  "direction": "decrease",
+  "min_detection_percent": 0.0,
+  "observed": "artifacts/gasperini_rc13_observed_cis.parquet",
+  "observed_q": 0.1,
+  "detection": "the cis power model's fixed p cutoff (the real screen's 10 % FDR cutoff)"
+ },
+ "trans": {
+  "tf": "GATA1",
+  "gene_set": "CollecTRI",
+  "guide_groups": ["chrX.952_top_two", "chrX.952_second_two"],
+  "effect_percent": 20,
+  "direction": "decrease",
+  "min_expression": 0.1,
+  "power_model": "replogle",
+  "observed": "artifacts/gasperini_rc13_x952_effects.csv.gz",
+  "observed_q": 0.1,
+  "negative_control_tf": "MYOD1",
+  "set_test_alpha": 0.05,
+  "set_test": {
+   "seed": 20261207,
+   "n_sim": 20000,
+   "lfc_from": -0.10,
+   "lfc_to": -0.6001,
+   "lfc_step": -0.025,
+   "responding": [1.0, 0.3333333333333333, 0.1],
+   "plot_share": 0.1,
+   "rule": "matched",
+   "n_matched": 100,
+   "min_set": 10,
+   "notes": "Figure 5i: power of the matched-set gene-set test (utils_analysis.gene_set_test: one-sided Fisher statistic vs 100 matched random sets + every other CollecTRI regulon on the same real guide group; detected in the top 5 % and with a higher call rate) over lnFC from -0.10 to -0.60, at the original design only (the reference exists only on real calls), for each share of responding targets; same seed and order in the figure and the vignette"
+  },
+  "detection": "the gene-set model's 10 % FDR within the set; observed calls at q < 0.1 (BH over all tests of the screen)",
+  "set_test_simple": {"background_fraction": 0.025, "alpha": 0.05, "share_from": 0.0, "share_to": 0.4, "share_step": 0.02, "notes": "Figure 5i and the app's gene-set page (Matthias, 18 Dec): one-sided Fisher test of the proportion of the set of interest that is DE against the proportion of the background that is DE (assumed, example 2.5 %; the real GATA1-enhancer guide groups: 1.9 and 2.6 %), at alpha; background = every other gene in the fit. A share of the targets respond and are called with their panel-g power at each design, the rest at the background proportion; an unrelated set (nothing responds, odds ratio 1) shows the chance rate. Exact (Poisson-binomial). The app lets users change the background proportion."}
+ },
+ "designs": {
+  "original": "the real screen: its mean coverage at 1x depth (rows 2-3: the element's or guide groups' own coverage)",
+  "recommended": "the simulated design with the highest average power within the budget; rows 2-3 apply its change in cells and depth to the element (utils_analysis.design.element_designs)"
+ }
+}

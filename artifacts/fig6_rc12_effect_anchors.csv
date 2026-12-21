@@ -1,0 +1,9 @@
+screen,effect_percent,lfc,cells_level,depth,replicates,planted_recovery_mean,planted_recovery_mc_se,fraction_pairs_ge_target,bh_denominator,run_folder
+gasperini_cis,10.0,-0.10536051565782628,500,1.0,20,0.13920000000000002,0.0030380048854816745,0.06,17156,<perturbo_rc12_runs>/grids/gasperini_cis_500_eff10
+gasperini_cis,20.0,-0.2231435513142097,500,1.0,20,0.4842999999999999,0.004132731987948231,0.348,17156,<perturbo_rc12_runs>/grids/gasperini_cis_500_eff20
+gasperini_cis,35.0,-0.4307829160924542,500,1.0,20,0.7344,0.0025198162004818007,0.662,17156,<perturbo_rc12_runs>/grids/gasperini_cis_500
+gasperini_cis,50.0,-0.6931471805599453,500,1.0,20,0.8347,0.0018254055064992822,0.782,17156,<perturbo_rc12_runs>/grids/gasperini_cis_500_eff50
+gasperini_cis,10.0,-0.10536051565782628,500,2.0,20,0.2528,0.002957239110706934,0.122,17156,<perturbo_rc12_runs>/grids/gasperini_cis_500_eff10
+gasperini_cis,20.0,-0.2231435513142097,500,2.0,20,0.6255,0.0029872536234016576,0.51,17156,<perturbo_rc12_runs>/grids/gasperini_cis_500_eff20
+gasperini_cis,35.0,-0.4307829160924542,500,2.0,20,0.8206,0.0022200047415786186,0.77,17156,<perturbo_rc12_runs>/grids/gasperini_cis_500
+gasperini_cis,50.0,-0.6931471805599453,500,2.0,20,0.9017,0.0021090032567168105,0.854,17156,<perturbo_rc12_runs>/grids/gasperini_cis_500_eff50

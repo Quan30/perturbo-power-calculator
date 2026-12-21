@@ -1,0 +1,40 @@
+{
+ "perturbo_version": "2.0.0rc13",
+ "perturbo_commit": "39462f979dec11e6b4bdfbb63e079ea0e1d7fc80",
+ "screen": "replogle-k562-gwps",
+ "source": {
+  "file": "<manuscript_runs>/rc13_manuscript_39462f9_v1/fits/replogle-k562-gwps/fitted.h5mu",
+  "sha256": "dc139c44c9d56a2daa7819d15b6e6a688ced3b37b223f8dfb5ceef195c3edfa0",
+  "bytes": 12945592000
+ },
+ "compact_export": {
+  "file": "replogle-k562-gwps.npz",
+  "sha256": "e585f6beeb530c89935f0452b8a031f190eda0cf69374a785838e523e320d3b4"
+ },
+ "lock": {
+  "status": "locked",
+  "purpose": "Canonical shared-effect fits for the manuscript",
+  "date": "2026-11-29",
+  "version": "2.0.0rc13",
+  "commit": "39462f979dec11e6b4bdfbb63e079ea0e1d7fc80",
+  "guide_effect_strategy": "shared",
+  "fit": {
+   "screen": "replogle-k562-gwps",
+   "baseline_cells": 75328,
+   "axes": [
+    11187,
+    8248
+   ],
+   "rows": 92270376,
+   "finite_tests": 88030904,
+   "effect_estimates": 92270376,
+   "global_hits": 624006,
+   "bytes": 12945592000,
+   "path": "fits/replogle-k562-gwps/fitted.h5mu",
+   "sha256": "dc139c44c9d56a2daa7819d15b6e6a688ced3b37b223f8dfb5ceef195c3edfa0"
+  }
+ },
+ "setup_from": "replogle_gwps_rc12 (same genes and baseline cells; checked)",
+ "converted_by": "scripts/rc13/compact_to_calculator_bundle.py",
+ "converted_utc": "2026-11-30T13:25:48+00:00"
+}

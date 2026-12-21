@@ -1,0 +1,85 @@
+{
+ "created_utc": "2026-11-30T14:49:05+00:00",
+ "perturbo": "PerTurbo 2.0.0rc13 (your fit; simulator; CLI)",
+ "grids": {
+  "user_screen": {
+   "label": "Test screen (PerTurbo tutorial fixture)",
+   "run_folder": "<run folder>",
+   "replicates": [
+    2
+   ],
+   "grid_points": 3,
+   "planted_pairs": 30,
+   "bh_denominator": [
+    622
+   ],
+   "lfc": [
+    -0.4307829161
+   ],
+   "spec": {
+    "design_seed": 20261130,
+    "replicates": 2,
+    "lfc": -0.4307829160924542,
+    "n_elements": 200,
+    "n_planted": 30,
+    "grid": [
+     {
+      "cells": 50,
+      "depth": 1.0
+     },
+     {
+      "cells": 200,
+      "depth": 1.0
+     },
+     {
+      "cells": 200,
+      "depth": 2.0
+     }
+    ],
+    "cli_flags": [
+     "--modality-key",
+     "gene",
+     "--perturbation-modality-key",
+     "guide",
+     "--perturbation-element-varm-key",
+     "guide_intended_target_pairs",
+     "--perturbation-element-names-uns-key",
+     "intended_targets",
+     "--library-size-key",
+     "total_umis",
+     "--size-factor-mode",
+     "observed",
+     "--continuous-covariates",
+     "total_umis",
+     "percent_mito",
+     "--batch-covariate",
+     "prep_batch",
+     "--crt",
+     "--crt-only",
+     "--crt-pool",
+     "all-cells",
+     "--crt-mechanism",
+     "propensity",
+     "--crt-tail-families",
+     "saddlepoint",
+     "--crt-saddlepoint-only",
+     "--crt-allow-unconverged-baseline",
+     "--no-save-model-params",
+     "--output-format",
+     "legacy"
+    ]
+   },
+   "perturbo_version": "2.0.0rc13",
+   "reference_screen": {
+    "source": "rc13_tutorial_gasperini_fitted.h5mu",
+    "mean_umis_per_cell": 18317.729125,
+    "median_umis_per_cell": 17235.0,
+    "n_cells": 8000,
+    "n_units": 200,
+    "unit_name": "guides",
+    "units_per_cell_mean": 0.4255
+   },
+   "fitted_file": "<run folder>"
+  }
+ }
+}

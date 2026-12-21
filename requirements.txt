@@ -1,14 +1,21 @@
-# Runtime dependencies of the PerTurbo power calculator app.
-# Fitting a new baseline additionally requires the PerTurbo model package
-# (see README, "Fit a baseline from your own data").
+# PerTurbo, pinned to the v2.0.0rc13 release on PyPI (14 Dec 2026). Its analysis code is that of commit 39462f9, the
+# build of the locked manuscript reference fits and of the cis power model (the PyPI package differs from it in two
+# files outside the analysis path). Not every bundled result was made with it: the screen-design simulations
+# (Analysis 3; Figure 5b-d, supplement a-c) and the gene-set model's simulations ran on 2.0.0rc12 (commit 503a97a);
+# re-analysed with this release, the Figure 5 screens give the same calls (README, "Versions behind the results").
+# It brings JAX, NumPyro, AnnData, MuData and matplotlib. For NVIDIA GPU fitting, install the CUDA extra instead:
+#   pip install "perturbo[cuda]==2.0.0rc13"
+perturbo==2.0.0rc13
+
+# App
 streamlit>=1.50
-numpy>=1.24
-pandas>=2.0
-scipy>=1.10
-matplotlib>=3.7
-pyarrow>=12
-anndata>=0.10
-mudata>=0.2
-h5py>=3.8
+numpy
+pandas
+scipy
+pyarrow
+anndata
+mudata
+h5py
 hdf5plugin
-scikit-learn>=1.2
+scikit-learn
+plotly

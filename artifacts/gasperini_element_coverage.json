@@ -1,0 +1,9 @@
+{
+ "created_utc": "2026-12-02T11:06:56+00:00",
+ "fit": "fitted-001.h5mu",
+ "fit_sha256": "dff9c8a50a01656898415734b3b3a9fe459e0ac353a00139c5f8edec04c1eeb8",
+ "cells": 207324,
+ "guides": 13189,
+ "elements": 6598,
+ "definition": "cells_any_guide = unique cells carrying at least one of the element's guides; cells_per_guide_mean = mean over the element's guides of the cells carrying that guide"
+}

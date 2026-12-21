@@ -1,0 +1,12 @@
+{
+ "created_utc": "2026-12-02T20:30:00+00:00",
+ "gtf": "Homo_sapiens.GRCh37.75.gtf.gz",
+ "gtf_sha256": "770f48d9aecd9bdecdf147fd141c23670b215bccbdbfa459048f45b02581c2ed",
+ "pairs": "GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz",
+ "genome_build": "GRCh37 (Ensembl release 75)",
+ "genes_in_pair_table": 18026,
+ "genes_written": 17751,
+ "genes_missing_in_gtf": 275,
+ "tss_matches_pair_table": 9163,
+ "definition": "start/end = Ensembl gene span; exons = union over all transcripts; tss = 5' end of the gene span; pair_table_tss = the TSS used for distances in the Gasperini pair table"
+}

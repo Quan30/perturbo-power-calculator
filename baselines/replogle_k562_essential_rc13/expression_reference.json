@@ -1,0 +1,6 @@
+{
+ "quantity": "population_mean_umis = mean over the baseline cells of exp(beta_0 + size factor + covariates @ covariate_coef)",
+ "computed_by": "utils_analysis.perturbo_fitted.read_fitted",
+ "perturbo_version": "2.0.0rc13",
+ "baseline_cells": 10691
+}

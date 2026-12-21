@@ -10,17 +10,30 @@ ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = (
     'artifacts/GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz',
     'artifacts/gene_detection_summary.parquet',
-    'artifacts/analysis3_pair_power.parquet',
-    'artifacts/gasperini_cis_power_calibration.json',
-    'artifacts/gasperini_cis_increase_power_calibration_10rep.json',
-    'artifacts/replogle_trans_decrease_power_calibration_10rep.json',
-    'artifacts/calibration_pilot_summary_10rep.csv',
-    'baselines/gasperini_baseline_params.npz',
-    'baselines/replogle_baseline_params.npz',
+    'artifacts/analysis3_gasperini_like_rc11.parquet',
+    'artifacts/analysis3_gasperini_like_rc11_pairs.parquet',
+    'artifacts/analysis3_gasperini_like_rc11_calibration.csv',
+    'artifacts/analysis3_replogle_like_rc11.parquet',
+    'artifacts/analysis3_replogle_like_rc11_pairs.parquet',
+    'artifacts/analysis3_replogle_like_rc11_calibration.csv',
+    'baselines/gasperini_atscale_rc13/metadata.json',
+    'baselines/gasperini_atscale_rc13/control_fit.npz',
+    'baselines/gasperini_atscale_rc13/provenance.json',
+    'baselines/gasperini_atscale_rc13/gene_symbols.csv',
+    'baselines/gasperini_atscale_rc13/expression_reference.csv',
+    'baselines/replogle_gwps_rc13/metadata.json',
+    'baselines/replogle_gwps_rc13/control_fit.npz',
+    'baselines/replogle_gwps_rc13/provenance.json',
+    'baselines/replogle_gwps_rc13/gene_symbols.csv',
+    'baselines/replogle_gwps_rc13/expression_reference.csv',
     'data/K562_M2Kb_replogle_programs.parquet',
-    'data/collectri_programs.tsv',
-    'data/collectri_provenance.json',
+    'data/examples/replogle_small_test.h5ad',
 )
+
+
+def resource_status():
+    """Return [(relative_path, present)] for every bundled resource (used by the Data Setup page)."""
+    return [(r, (ROOT / r).is_file() and (ROOT / r).stat().st_size > 0) for r in RESOURCES]
 
 
 def main():

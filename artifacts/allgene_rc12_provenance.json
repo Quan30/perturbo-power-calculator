@@ -1,0 +1,56 @@
+{
+ "created_utc": "2026-11-30T19:20:36+00:00",
+ "run_folder": "<perturbo_rc12_runs>/grids/gasperini_allgene_rc13",
+ "perturbo": "PerTurbo 2.0.0rc13 build 39462f9 (simulator, CLI); baseline = the bundled Gasperini fit",
+ "n_genes": 13135,
+ "lfc": -0.4307829160924542,
+ "n_controls": 10000,
+ "guides": 2,
+ "p_cutoff": 0.000839086169537862,
+ "p_cutoff_source": "largest CRT p called at BH q < 0.1 among 84,595 real cis pairs (721 called)",
+ "replicates": [
+  50
+ ],
+ "designs": [
+  {
+   "cells_level": 500,
+   "depth": 0.5
+  },
+  {
+   "cells_level": 50,
+   "depth": 1.0
+  },
+  {
+   "cells_level": 100,
+   "depth": 1.0
+  },
+  {
+   "cells_level": 200,
+   "depth": 1.0
+  },
+  {
+   "cells_level": 500,
+   "depth": 1.0
+  },
+  {
+   "cells_level": 1000,
+   "depth": 1.0
+  },
+  {
+   "cells_level": 2000,
+   "depth": 1.0
+  },
+  {
+   "cells_level": 500,
+   "depth": 2.0
+  },
+  {
+   "cells_level": 500,
+   "depth": 3.0
+  },
+  {
+   "cells_level": 500,
+   "depth": 4.0
+  }
+ ]
+}

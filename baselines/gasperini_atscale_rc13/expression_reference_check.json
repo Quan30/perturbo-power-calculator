@@ -1,0 +1,42 @@
+{
+ "checked_utc": "2026-12-09",
+ "what": "expression_reference.csv was written on 30 Nov by scripts/rc12/write_expression_reference.py in the PerTurbo 2.0.0rc12 environment (its json records perturbo_version 2.0.0rc12), from this rc13 bundle (control_fit.npz from the locked rc13 fit) and the at-scale source cells. Only the covariate transform code (perturbo.core.apply_covariate_transform) was rc12.",
+ "check": "recomputed with the same script in a PerTurbo 2.0.0rc13 environment on a copy of this bundle (size_factors.npy = control_fit.npz size_factors: the control fit uses all cells)",
+ "runtime": {
+  "version": "2.0.0rc13",
+  "commit": null,
+  "archive": "file://<data>/uploads/logan_rc13_39462f9/calculator_inputs_39462f9/software/perturbo-2.0.0rc13-py3-none-any.whl",
+  "archive_sha256": "3032734b50c69fa0fa61b97aeab828834e920c64b646f15b13da5fafa9f1d2ab"
+ },
+ "result": {
+  "genes": 13135,
+  "population_mean_umis_identical": 13135,
+  "exp_beta_0_identical": 13135,
+  "max_relative_difference": 0.0,
+  "cells": 207324,
+  "covariate_features": [
+   "total_umis",
+   "percent_mito",
+   "batch:prep_batch=prep_batch_2"
+  ]
+ },
+ "conclusion": "identical under rc13: the rc12 label names the runtime that wrote the file, not a different result",
+ "to_do": "done: recomputed under the pinned release v2.0.0rc13 (PyPI) on 16 Dec 2026, see release_check",
+ "release_check": {
+  "checked_utc": "2026-12-16",
+  "check": "recomputed with the same script (scripts/rc12/write_expression_reference.py) in a clean environment with the PerTurbo v2.0.0rc13 release from PyPI (perturbo==2.0.0rc13, the version pinned in requirements.txt since f85a436), on a copy of this bundle (size_factors.npy = control_fit.npz size_factors)",
+  "runtime": {
+   "version": "2.0.0rc13",
+   "source": "PyPI, perturbo-2.0.0rc13-py3-none-any.whl (sha256 ddbb1a59967a1b4f...)"
+  },
+  "result": {
+   "genes": 13135,
+   "population_mean_umis_identical": 13135,
+   "exp_beta_0_identical": 13135,
+   "max_relative_difference": 0.0,
+   "cells": 207324,
+   "note": "identical as stored (8 significant digits); the run's float64 sum over genes is 18230.7232 vs 18230.7349 in expression_reference.json, a relative 6e-7, below the stored precision"
+  },
+  "conclusion": "identical under the pinned release: the bundled expression reference stands"
+ }
+}

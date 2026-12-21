@@ -1,268 +1,308 @@
 #!/usr/bin/env python3
-"""Fit and save a control-only PerTurbo baseline from server-local single-cell data.
+"""Fit a calculator baseline with the released PerTurbo CLI (audit H7, M1, L5).
 
-Requires the PerTurbo model package (importable as ``cortado``), which is not
-bundled with this repository.
+The baseline is PerTurbo's own fit folder: ``perturbo --crt-only --save-model-params`` runs
+stage one (the control model the calculator needs) and the CRT on the screen, and writes the
+light bundle (``metadata.json`` + ``control_fit.npz``) the app reads directly. Nothing is
+hand-built: size factors are observed library sizes, batch and continuous covariates are the
+screen's own, every control cell is used (no cap), and no winsorizing or outlier filter is added
+beyond PerTurbo's defaults. Settings per screen type are the ones the bundled baselines were
+fitted with (``scripts/rc12/fit_rc12_bundles.sbatch``). rc12 has no stage-one-only CLI mode, so
+the CRT runs too; its results (``element_effects.parquet``) can be used as observed calls.
+
+Datasets:
+  gasperini  high-MOI MuData in the Gasperini layout (gene/guide modalities)
+  replogle   low-MOI AnnData in the Replogle layout (gene_transcript, UMI_count, gem_group)
+  custom     any low-MOI AnnData/MuData through the Data Setup mapping; a normalized copy is
+             written first (controls labelled ``non-targeting``, library size, gene IDs/symbols)
+
+After the fit: ``expression_reference.csv`` (H3), ``gene_symbols.csv`` and ``provenance.json``.
+Output: ``<output-dir>/bundle/``.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
-from pathlib import Path
+import platform
+import shutil
+import socket
+import subprocess
 import sys
 import traceback
-from types import SimpleNamespace
+from datetime import datetime, timezone
+from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from services.baseline_catalog import validate_baseline
-from services.custom_data import custom_mapping_from_options, prepare_custom_baseline_data
-
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from services.baseline_catalog import validate_baseline  # noqa: E402
+from services.custom_data import (  # noqa: E402
+    _check_raw_counts, _close_backed_data, _open_custom_data, _rna_data, control_cell_mask,
+    custom_mapping_from_options, validate_custom_data_structure,
+)
 
 MISSING_MODEL_MESSAGE = (
-    "The PerTurbo model package (importable as `cortado`) is not installed in this Python "
-    "environment, so a new baseline cannot be fitted. Install it (see README: 'Fit a baseline "
-    "from your own data'), or use one of the included baselines."
+    "The PerTurbo package (`perturbo`) is not installed in this Python environment, so a new "
+    "baseline cannot be fitted. Install the pinned version with `pip install -r requirements.txt` "
+    "(see README: 'Fit a new baseline'), or use one of the included baselines."
 )
+CONTROL_LABEL = "non-targeting"
+EVERY_CELL = "1000000000"   # --max-control-cells larger than any screen: no subsampling (L5)
+
+SCREEN_FLAGS = {
+    "gasperini": [
+        "--modality-key", "gene", "--perturbation-modality-key", "guide",
+        "--perturbation-element-varm-key", "guide_intended_target_pairs",
+        "--perturbation-element-names-uns-key", "intended_targets",
+        "--library-size-key", "total_umis", "--size-factor-mode", "observed",
+        "--continuous-covariates", "total_umis", "percent_mito", "--batch-covariate", "prep_batch",
+        "--num-steps-control", "4000", "--minibatch-size-control", "20000", "--num-steps-betas", "300",
+        "--crt-pool", "all-cells", "--crt-gene-chunk-size", "2000",
+    ],
+    "replogle": [
+        "--perturbation-key", "gene_transcript", "--control-substring", CONTROL_LABEL,
+        "--library-size-key", "UMI_count", "--size-factor-mode", "observed", "--batch-covariate", "gem_group",
+        "--crt-pool", "control-anchored", "--backed",
+    ],
+    "custom": [
+        "--perturbation-key", "perturbation", "--control-substring", CONTROL_LABEL,
+        "--library-size-key", "library_size", "--size-factor-mode", "observed",
+        "--crt-pool", "control-anchored",
+    ],
+}
+SHARED_FLAGS = [
+    "--max-control-cells", EVERY_CELL, "--guide-effect-strategy", "shared",
+    "--crt", "--crt-only", "--crt-mechanism", "propensity", "--crt-tail-families", "saddlepoint",
+    "--crt-saddlepoint-only", "--crt-allow-unconverged-baseline", "--crt-polish-baseline",
+    "--crt-two-sided", "equal-tail", "--save-model-params", "--no-progress-bar",
+]
+SYMBOL_COLUMN = {"gasperini": "symbol", "replogle": "gene_name", "custom": "gene_name"}
 
 
 def require_model_package() -> None:
-    if importlib.util.find_spec("cortado") is None:
+    if importlib.util.find_spec("perturbo") is None:
         raise RuntimeError(MISSING_MODEL_MESSAGE)
 
 
-def atomic_save_baseline(path: Path, arrays: dict[str, np.ndarray]) -> None:
-    staging = path.with_name(path.stem + ".tmp.npz")
-    np.savez(staging, **arrays)
+def perturbo_executable() -> str:
+    """The `perturbo` CLI of this Python environment (never a source tree on PYTHONPATH)."""
+    candidate = Path(sys.executable).with_name("perturbo")
+    if candidate.exists():
+        return str(candidate)
+    found = shutil.which("perturbo")
+    if not found:
+        raise RuntimeError(MISSING_MODEL_MESSAGE)
+    return found
+
+
+def obs_columns(path: Path, dataset: str) -> set[str] | None:
+    """Column names of the RNA ``obs`` table, read with h5py (no data loaded); None if unreadable."""
+    import h5py
+
     try:
-        validate_baseline(staging)
-        staging.replace(path)
-    finally:
-        staging.unlink(missing_ok=True)
+        with h5py.File(path, "r") as handle:
+            group = handle["mod"]["gene"]["obs"] if "mod" in handle and dataset == "gasperini" else handle["obs"]
+            return {k for k in group.keys() if not k.startswith("__")} | set(group.attrs.get("column-order", []))
+    except (OSError, KeyError):
+        return None
 
 
-def fit_gasperini(input_path: Path, output_path: Path, options: dict[str, str]) -> None:
-    require_model_package()
-    import jax.numpy as jnp
-    import mudata as md
-    from cortado.api import CortadoData, SVIConfig, fit_control
-    from cortado.preprocessing import compute_gene_clip_thresholds, count_gene_outliers_per_cell, winsorize_counts_to_gene_thresholds
-    from cortado.utils import compute_size_factors
-
-    data = md.read_h5mu(input_path)
-    if not {"gene", "guide"} <= set(data.mod):
-        raise ValueError("Gasperini MuData needs 'gene' and 'guide' modalities")
-    rna = data.mod["gene"]
-    guide = data.mod["guide"]
-    if "guide_intended_target_pairs" not in guide.varm or "total_umis" not in rna.obs:
-        raise ValueError("Gasperini data needs guide_intended_target_pairs and total_umis")
-    thresholds = compute_gene_clip_thresholds(rna.X, percentile=99.0, threshold_floor=10.0)
-    keep = np.asarray(count_gene_outliers_per_cell(rna.X, thresholds=thresholds) < 100)
-    indices = np.flatnonzero(keep)
-    if not len(indices):
-        raise ValueError("No cells remain after Gasperini outlier filtering")
-    rng = np.random.default_rng(42)
-    max_cells = int(options.get("max_cells", "10000"))
-    if max_cells > 0 and len(indices) > max_cells:
-        indices = np.sort(rng.choice(indices, max_cells, replace=False))
-    counts = rna.X[indices]
-    if hasattr(counts, "toarray"):
-        counts = counts.toarray()
-    counts = winsorize_counts_to_gene_thresholds(np.asarray(counts), thresholds=thresholds).astype(np.float32)
-    n = len(indices)
-    library = np.asarray(rna.obs.iloc[indices]["total_umis"], dtype=float)
-    if not np.isfinite(library).all() or (library < 0).any():
-        raise ValueError("Gasperini total_umis must be finite and nonnegative")
-    initial_sf = compute_size_factors(jnp.asarray(counts), library_size=jnp.asarray(library))
-    # The control-stage model fixes perturbation effects at zero. A single
-    # neutral perturbation column avoids constructing the huge guide matrix.
-    cortado_data = CortadoData(
-        counts=jnp.asarray(counts), pert_id=jnp.zeros((n, 1), dtype=jnp.int32),
-        pert_names=["reference"], gene_names=list(map(str, rna.var_names)),
-        size_factors=initial_sf,
-    )
-    control = fit_control(
-        cortado_data, num_steps=int(options.get("steps", "2500")),
-        svi_config=SVIConfig(step_size=float(options.get("step_size", ".003"))),
-        model_name="negbin", use_observed_size_factors=False,
-        progress=True,
-    )
-    atomic_save_baseline(output_path, {
-        "beta_0": np.asarray(control.beta_0), "theta": np.asarray(control.theta),
-        "size_factors": np.asarray(control.size_factors),
-        "gene_names": np.asarray(rna.var_names.astype(str), dtype=str),
-    })
+def drop_missing_covariates(flags: list[str], columns: set[str] | None) -> tuple[list[str], list[str]]:
+    """Leave out batch or continuous covariates the screen does not have; return (flags, dropped)."""
+    if columns is None:
+        return flags, []
+    out, dropped, i = [], [], 0
+    while i < len(flags):
+        flag = flags[i]
+        if flag == "--batch-covariate":
+            if flags[i + 1] in columns:
+                out += flags[i:i + 2]
+            else:
+                dropped.append(flags[i + 1])
+            i += 2
+        elif flag == "--continuous-covariates":
+            j = i + 1
+            values = []
+            while j < len(flags) and not flags[j].startswith("--"):
+                values.append(flags[j])
+                j += 1
+            kept = [v for v in values if v in columns]
+            dropped += [v for v in values if v not in columns]
+            if kept:
+                out += [flag, *kept]
+            i = j
+        else:
+            out.append(flag)
+            i += 1
+    return out, dropped
 
 
-def fit_replogle(input_path: Path, output_path: Path, options: dict[str, str]) -> None:
-    require_model_package()
+def build_command(dataset: str, input_path: Path, bundle_dir: Path, options: dict[str, str],
+                  columns: set[str] | None = None) -> list[str]:
+    """The exact CLI call for a screen type; user options only change the control-fit schedule and device.
+
+    Covariates of the screen type that the input does not have are left out (and reported).
+    """
+    if dataset not in SCREEN_FLAGS:
+        raise ValueError(f"Unknown dataset {dataset!r}")
+    flags, dropped = drop_missing_covariates(list(SCREEN_FLAGS[dataset]), columns)
+    if dropped:
+        print("Note: the input has no obs column(s) " + ", ".join(dropped) + "; fitted without them.", flush=True)
+    if options.get("steps"):
+        if "--num-steps-control" in flags:
+            flags[flags.index("--num-steps-control") + 1] = str(int(options["steps"]))
+        else:
+            flags += ["--num-steps-control", str(int(options["steps"])), "--num-steps-betas", "300"]
+    if options.get("step_size"):
+        flags += ["--step-size", str(float(options["step_size"]))]
+    if options.get("device"):
+        flags += ["--device", str(options["device"])]
+    return [perturbo_executable(), "--input", str(input_path), "--out-dir", str(bundle_dir), *flags, *SHARED_FLAGS]
+
+
+def write_custom_input(input_path: Path, options: dict[str, str], out_path: Path) -> Path:
+    """A low-MOI h5ad the CLI reads directly: every cell, controls relabelled, mapped columns renamed.
+
+    No count is changed. Labels: the mapped control cells become ``non-targeting`` (matched with
+    the Data Setup rule, exact/contains/regex); other labels that happen to contain that text are
+    prefixed so the CLI's substring rule cannot mistake them for controls.
+    """
     import anndata as ad
-    import jax.numpy as jnp
-    from cortado.core import CortadoData, SVIConfig, fit_control
-    from cortado.preprocessing import compute_gene_clip_thresholds, winsorize_counts_to_gene_thresholds
+    import scipy.sparse as sp
 
-    adata = ad.read_h5ad(input_path, backed="r")
-    if not {"gene_transcript", "UMI_count"} <= set(adata.obs) or "gene_name" not in adata.var:
-        raise ValueError("Replogle data needs gene_transcript, UMI_count, and gene_name")
-    indices = np.flatnonzero(adata.obs["gene_transcript"].astype(str).str.contains("non-targeting", case=False, na=False).to_numpy())
-    if not len(indices):
-        raise ValueError("No Replogle non-targeting control cells were found")
-    rng = np.random.default_rng(42)
-    max_cells = int(options.get("max_cells", "10000"))
-    if max_cells > 0 and len(indices) > max_cells:
-        indices = np.sort(rng.choice(indices, max_cells, replace=False))
-    selected = adata[indices].to_memory()
-    counts = selected.X.toarray() if hasattr(selected.X, "toarray") else np.asarray(selected.X)
-    thresholds = compute_gene_clip_thresholds(counts, percentile=99.0)
-    counts = winsorize_counts_to_gene_thresholds(counts, thresholds=thresholds).astype(np.float32)
-    library = np.asarray(selected.obs["UMI_count"], dtype=float)
-    if not np.isfinite(library).all() or (library < 0).any():
-        raise ValueError("Replogle UMI_count must be finite and nonnegative")
-    center = float(np.log1p(library).mean())
-    sf = (np.log1p(library) - center).astype(np.float32).reshape(-1, 1)
-    model_data = CortadoData(
-        counts=jnp.asarray(counts), pert_id=jnp.zeros(len(indices), dtype=jnp.int32),
-        pert_names=["control"], gene_names=list(map(str, selected.var_names)),
-        size_factors=jnp.asarray(sf),
-    )
-    control = fit_control(
-        model_data, num_steps=int(options.get("steps", "2000")),
-        svi_config=SVIConfig(step_size=float(options.get("step_size", ".01"))),
-        model_name="negbin", use_observed_size_factors=True,
-        progress=True,
-    )
-    atomic_save_baseline(output_path, {
-        "beta_0": np.asarray(control.beta_0), "theta": np.asarray(control.theta),
-        "size_factors": sf, "gene_names": np.asarray(selected.var["gene_name"].astype(str), dtype=str),
-        "gene_ids": np.asarray(selected.var_names.astype(str), dtype=str),
-        "library_size_center_log_mean": np.float32(center),
-    })
-
-
-def _custom_runtime():
-    require_model_package()
-    import jax.numpy as jnp
-    from cortado.core import CortadoData, SVIConfig, fit_control
-    from cortado.preprocessing import compute_gene_clip_thresholds, winsorize_counts_to_gene_thresholds
-
-    return SimpleNamespace(
-        asarray=jnp.asarray,
-        CortadoData=CortadoData,
-        SVIConfig=SVIConfig,
-        compute_gene_clip_thresholds=compute_gene_clip_thresholds,
-        winsorize_counts_to_gene_thresholds=winsorize_counts_to_gene_thresholds,
-        fit_control=fit_control,
-    )
-
-
-def fit_custom(
-    input_path: Path,
-    output_path: Path,
-    options: dict[str, str],
-    runtime=None,
-) -> None:
-    """Fit a control-only baseline from a declared AnnData/MuData mapping."""
     mapping = custom_mapping_from_options(options)
-    prepared = prepare_custom_baseline_data(
-        input_path,
-        mapping,
-        max_cells=int(options.get("max_cells", "10000")),
-    )
-    runtime = runtime or _custom_runtime()
-    thresholds = runtime.compute_gene_clip_thresholds(prepared.counts, percentile=99.0)
-    counts = runtime.winsorize_counts_to_gene_thresholds(
-        prepared.counts, thresholds=thresholds
-    ).astype(np.float32)
-    log_library = np.log1p(prepared.library_sizes)
-    center = float(log_library.mean())
-    size_factors = (log_library - center).astype(np.float32).reshape(-1, 1)
-    n_cells = counts.shape[0]
-    model_data = runtime.CortadoData(
-        counts=runtime.asarray(counts),
-        pert_id=runtime.asarray(np.zeros(n_cells, dtype=np.int32)),
-        pert_names=["control"],
-        gene_names=prepared.gene_ids.astype(str).tolist(),
-        size_factors=runtime.asarray(size_factors),
-    )
-    control = runtime.fit_control(
-        model_data,
-        num_steps=int(options.get("steps", "2000")),
-        svi_config=runtime.SVIConfig(step_size=float(options.get("step_size", ".01"))),
-        model_name="negbin",
-        use_observed_size_factors=True,
-        progress=True,
-    )
-    atomic_save_baseline(
-        output_path,
-        {
-            "beta_0": np.asarray(control.beta_0),
-            "theta": np.asarray(control.theta),
-            "size_factors": np.asarray(control.size_factors),
-            "gene_names": prepared.gene_names,
-            "gene_ids": prepared.gene_ids,
-            "library_size_center_log_mean": np.float32(center),
-        },
-    )
+    data = _open_custom_data(Path(input_path))
+    try:
+        validate_custom_data_structure(data, mapping)
+        rna = _rna_data(data, mapping)
+        labels = rna.obs[mapping.perturbation_column].astype("string")
+        controls = control_cell_mask(labels, mapping.control_value, mapping.control_match).to_numpy()
+        if not controls.any():
+            raise ValueError("No cells match the declared negative-control value")
+        matrix = rna.layers[mapping.counts_layer] if mapping.counts_layer else rna.X
+        matrix = matrix[:, :] if not sp.issparse(matrix) else matrix
+        counts = sp.csr_matrix(matrix.to_memory() if hasattr(matrix, "to_memory") else matrix, dtype=np.float32)
+        _check_raw_counts(counts[: min(100, counts.shape[0])].toarray())
+        named = labels.fillna("unlabelled").astype(str)
+        named = named.where(~named.str.contains(CONTROL_LABEL, regex=False), "label_" + named)
+        perturbation = np.where(controls, CONTROL_LABEL, named.to_numpy())
+        library = (np.asarray(rna.obs[mapping.total_counts_column], dtype=float) if mapping.total_counts_column
+                   else np.asarray(counts.sum(axis=1)).ravel())
+        gene_ids = (np.asarray(rna.var[mapping.gene_id_column]).astype(str) if mapping.gene_id_column
+                    else np.asarray(rna.var_names).astype(str))
+        symbols = (np.asarray(rna.var[mapping.gene_symbol_column]).astype(str) if mapping.gene_symbol_column else gene_ids)
+        obs = pd.DataFrame({"perturbation": pd.Categorical(perturbation), "library_size": library},
+                           index=pd.Index(np.asarray(rna.obs_names).astype(str)))
+        var = pd.DataFrame({"gene_name": symbols}, index=pd.Index(gene_ids))
+    finally:
+        _close_backed_data(data)
+    if var.index.duplicated().any():
+        raise ValueError("Gene identifiers must be unique")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    ad.AnnData(X=counts, obs=obs, var=var).write_h5ad(out_path)
+    print(f"Wrote normalized input {out_path.name}: {counts.shape[0]:,} cells ({int(controls.sum()):,} controls) "
+          f"x {counts.shape[1]:,} genes", flush=True)
+    return out_path
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        for block in iter(lambda: handle.read(16 * 1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def write_provenance(bundle_dir: Path, *, dataset: str, command: list[str], input_path: Path, fit_input: Path,
+                     started: str, status: int) -> None:
+    from importlib.metadata import distribution
+
+    import perturbo
+
+    direct = json.loads(distribution("perturbo").read_text("direct_url.json") or "{}")
+    record = {
+        "screen_type": dataset,
+        "perturbo_version": perturbo.__version__,
+        "perturbo_source": direct.get("url"),
+        "perturbo_commit": direct.get("vcs_info", {}).get("commit_id"),
+        "command": command,
+        "input": {"path": str(input_path), "bytes": Path(input_path).stat().st_size, "sha256": _sha256(input_path)},
+        "fit_input": str(fit_input),
+        "exit_status": int(status),
+        "started_utc": started,
+        "finished_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "host": socket.gethostname(),
+        "python": platform.python_version(),
+        "writer": "scripts/fit_baseline.py",
+    }
+    (bundle_dir / "provenance.json").write_text(json.dumps(record, indent=2) + "\n")
+
+
+def fit(dataset: str, input_path: Path, output_dir: Path, options: dict[str, str], *, runner=subprocess.run) -> Path:
+    """Run the CLI, then the sidecar writers; return the validated bundle folder."""
+    require_model_package()
+    output_dir = Path(output_dir)
+    bundle_dir = output_dir / "bundle"
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+    fit_input = write_custom_input(input_path, options, output_dir / "custom_input.h5ad") if dataset == "custom" else Path(input_path)
+    command = build_command(dataset, fit_input, bundle_dir, options, obs_columns(fit_input, dataset))
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    print("Running: " + " ".join(command), flush=True)
+    status = runner(command, stdout=sys.stdout, stderr=subprocess.STDOUT).returncode
+    write_provenance(bundle_dir, dataset=dataset, command=command, input_path=Path(input_path), fit_input=fit_input,
+                     started=started, status=status)
+    if status != 0:
+        raise RuntimeError(f"perturbo exited with status {status}; see the log above")
+    scripts = ROOT / "scripts" / "rc12"
+    for step in (
+        [sys.executable, str(scripts / "write_expression_reference.py"), "--bundle", str(bundle_dir), "--source", str(fit_input)],
+        [sys.executable, str(scripts / "write_gene_symbols.py"), "--bundle", str(bundle_dir), "--source", str(fit_input),
+         "--symbol-column", SYMBOL_COLUMN[dataset]],
+    ):
+        result = runner(step, stdout=sys.stdout, stderr=subprocess.STDOUT)
+        if result.returncode != 0:
+            raise RuntimeError(f"{Path(step[1]).name} failed (status {result.returncode})")
+    validate_baseline(bundle_dir)
+    return bundle_dir
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--input", required=True, type=Path)
     parser.add_argument("--output-dir", required=True, type=Path)
-    parser.add_argument("--dataset", required=True, choices=["gasperini", "replogle", "custom"])
-    parser.add_argument("--max-cells", type=int, default=10000)
-    parser.add_argument("--steps", type=int, default=None)
+    parser.add_argument("--dataset", required=True, choices=sorted(SCREEN_FLAGS))
+    parser.add_argument("--steps", type=int, default=None, help="control-fit steps (default: the screen type's production setting)")
     parser.add_argument("--step-size", type=float, default=None)
-    parser.add_argument("--rna-modality")
-    parser.add_argument("--counts-layer")
-    parser.add_argument("--perturbation-column")
-    parser.add_argument("--control-value")
+    parser.add_argument("--device", default=None, help="JAX device, e.g. gpu or cpu (default: PerTurbo's choice)")
+    parser.add_argument("--max-cells", type=int, default=None, help=argparse.SUPPRESS)  # retired (L5): every control cell is used
+    for key in ("rna_modality", "counts_layer", "perturbation_column", "control_value", "gene_id_column",
+                "gene_symbol_column", "total_counts_column"):
+        parser.add_argument("--" + key.replace("_", "-"))
     parser.add_argument("--control-match", choices=["exact", "contains", "regex"], default="exact")
-    parser.add_argument("--gene-id-column")
-    parser.add_argument("--gene-symbol-column")
-    parser.add_argument("--total-counts-column")
     args = parser.parse_args()
-    if args.max_cells < 1 or (args.steps is not None and args.steps < 1):
-        parser.error("max-cells and steps must be positive")
-    opts = {"max_cells": str(args.max_cells)}
-    if args.steps is not None:
-        opts["steps"] = str(args.steps)
-    if args.step_size is not None:
-        opts["step_size"] = str(args.step_size)
-    for key in (
-        "rna_modality",
-        "counts_layer",
-        "perturbation_column",
-        "control_value",
-        "control_match",
-        "gene_id_column",
-        "gene_symbol_column",
-        "total_counts_column",
-    ):
-        value = getattr(args, key)
-        if value is not None:
-            opts[key] = value
+    if args.steps is not None and args.steps < 1:
+        parser.error("steps must be positive")
+    if args.max_cells is not None:
+        print("Note: --max-cells is retired; every control cell is used.", flush=True)
+    options = {k: str(v) for k, v in vars(args).items()
+               if k not in {"input", "output_dir", "dataset", "max_cells"} and v is not None}
     folder = args.output_dir
     folder.mkdir(parents=True, exist_ok=True)
-    status = folder / "status.json"
     try:
-        print(f"Fitting {args.dataset} baseline from {args.input}", flush=True)
-        fitters = {
-            "gasperini": fit_gasperini,
-            "replogle": fit_replogle,
-            "custom": fit_custom,
-        }
-        fitters[args.dataset](args.input, folder / "baseline_params.npz", opts)
+        print(f"Fitting {args.dataset} baseline from {args.input} with the PerTurbo CLI", flush=True)
+        fit(args.dataset, args.input, folder, options)
         payload = {"status": "complete"}
         print("Baseline fit complete", flush=True)
     except Exception as exc:
         traceback.print_exc()
         payload = {"status": "failed", "error": str(exc)}
-    temp = status.with_suffix(".tmp")
+    temp = folder / "status.tmp"
     temp.write_text(json.dumps(payload))
-    temp.replace(status)
+    temp.replace(folder / "status.json")
     if payload["status"] != "complete":
         raise SystemExit(1)
 

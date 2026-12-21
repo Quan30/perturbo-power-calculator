@@ -2,7 +2,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
-from utils_analysis.analysis1 import evaluate_cis_element, evaluate_cis_dataset
+from utils_analysis.analysis1 import evaluate_all_pairs, evaluate_cis_element
 from utils_analysis.analysis3 import summarize_power_by_expression_decile
 from services.interface import preferred_simulation_dataset, median_design_value
 
@@ -32,11 +32,12 @@ def test_dataset_evaluation_matches_each_eligible_element():
         'reference_expression': [1., 2., 3.], 'theta': [5.] * 3})
     kwargs = dict(window_bp=100., effect_percent=50., cells_per_guide=200,
                   depth_multiplier=1., target_power=.8)
-    all_pairs = evaluate_cis_dataset(reference, ['A', 'B'], **kwargs)
+    eligible = reference.loc[reference.element.isin(['A', 'B'])]  # as the Analysis 1 overview does
+    all_pairs = evaluate_all_pairs(eligible, **kwargs)
     separate = pd.concat([evaluate_cis_element(reference, e, **kwargs) for e in ['A', 'B']])
     assert set(all_pairs.element) == {'A', 'B'}
-    assert np.allclose(all_pairs.sort_values('element').analytical_power,
-                       separate.sort_values('element').analytical_power)
+    assert np.allclose(all_pairs.sort_values('element').power,
+                       separate.sort_values('element').power)
 
 
 def test_defaults_use_available_dataset_and_design_median():
@@ -68,44 +69,35 @@ def test_home_cards_and_analysis2_defaults():
     root = Path(__file__).resolve().parents[1]
     home = AppTest.from_file(str(root / 'app.py')).run()
     assert not home.exception
-    assert [w.label for w in home.button] == ['Data Setup', 'Open Analysis 3', 'Open Analysis 2', 'Open Analysis 1']
+    assert [s.value for s in home.subheader] == ['Compare screen designs for power and cost', 'Estimate cis power for an enhancer or variant on nearby genes',
+                                                 'Estimate trans power for a perturbation on a gene set']
+    assert [w.label for w in home.button] == ['Open', 'Open', 'Open', 'Use my data: import or fit']
     assert not home.expander
     app = AppTest.from_file(str(root / 'pages/analysis2_target_program.py'), default_timeout=60).run()
     assert not app.exception
-    assert next(w for w in app.slider if w.label == 'Assumed expression decrease (%)').value == 50
-    assert next(w for w in app.number_input if w.label == 'Minimum reference expression').value == .1
-    assert next(w for w in app.number_input if w.label == 'Minimum supporting ChIP peaks').value == 1
-    assert not app.sidebar.selectbox
-    assert any(w.label == 'Gene to mark on expression plot' for w in app.selectbox)
+    assert next(w for w in app.selectbox if w.label == 'Assumed expression change (%)').value == 20   # trans, Figure 5
+    assert next(w for w in app.number_input if w.label == 'Minimum expression (mean UMI/cell)').value == .1
+    assert next(w for w in app.radio if w.label == 'Gene set source').value == 'CollecTRI curated regulon'   # as in Figure 6
+    # One shared Dataset box in the sidebar (Replogle genome-wide by default on this page)
+    assert next(w for w in app.sidebar.radio if w.label == "Fitted screen").value == 'Replogle'
+    assert not any(w.label == 'Baseline dataset' for w in app.selectbox)
+    assert any(m.value.startswith('**Power of each gene in the set**') for m in app.markdown)
 
 
-def test_analysis3_pair_load_retains_explicit_loaded_identity():
+def test_analysis1_detail_gene_defaults_to_the_observed_hit_and_survives_a_design_change():
     from streamlit.testing.v1 import AppTest
     root = Path(__file__).resolve().parents[1]
-    app = AppTest.from_file(str(root / 'pages/analysis3_screen_power.py'), default_timeout=60).run()
+    app = AppTest.from_file(str(root / 'pages/analysis1_cis_power.py'), default_timeout=120).run()
     assert not app.exception
-    assert not any('Loaded pair:' in w.value for w in app.markdown)
-    next(w for w in app.button if w.label == 'Load selected pair').click().run()
-    loaded_label = next(w.value for w in app.markdown if 'Loaded pair:' in w.value)
-    picker = next(w for w in app.selectbox if w.label == 'Enhancer / perturbation')
-    picker.set_value(picker.options[1]).run()
+    gene = next(w for w in app.selectbox if w.label == 'Gene')
+    assert gene.value == 'ENSG00000066027'                       # PPP2R5A, the real screen's hit at this enhancer
+    gene.set_value(next(g for g in gene.options if g.startswith('NENF')).split('(')[-1].rstrip(')')).run()
+    next(w for w in app.sidebar.radio if w.label == 'Start from').set_value('manual').run()
+    next(w for w in app.sidebar.number_input if w.label == 'Cells per guide').set_value(1000).run()
     assert not app.exception
-    assert next(w.value for w in app.markdown if 'Loaded pair:' in w.value) == loaded_label
-    assert any('selection has changed' in w.value for w in app.info)
-    next(w for w in app.button if w.label == 'Load selected pair').click().run()
-    assert next(w.value for w in app.markdown if 'Loaded pair:' in w.value) != loaded_label
-    next(w for w in app.selectbox if w.label == 'Cells per guide').set_value(100).run()
-    assert not app.exception
-    assert any('100 cells/guide' in w.value for w in app.caption)
+    assert next(w for w in app.selectbox if w.label == 'Gene').value.startswith('ENSG')
+    assert labels_of(app, next(w for w in app.selectbox if w.label == 'Gene').value) == 'NENF'
 
 
-def test_analysis1_detail_follows_gene_selected_in_overview():
-    from streamlit.testing.v1 import AppTest
-    root = Path(__file__).resolve().parents[1]
-    app = AppTest.from_file(str(root / 'pages/analysis1_cis_power.py'), default_timeout=60).run()
-    assert not app.exception
-    chosen = next(w for w in app.selectbox if w.label == 'Gene to inspect')
-    assert next(w for w in app.selectbox if w.label == 'Gene').value == chosen.value
-    chosen.select_index(1).run()
-    assert not app.exception
-    assert next(w for w in app.selectbox if w.label == 'Gene').value == next(w for w in app.selectbox if w.label == 'Gene to inspect').value
+def labels_of(app, gene_id):
+    return next(o for o in next(w for w in app.selectbox if w.label == 'Gene').options if o.endswith(f'({gene_id})')).split(' (')[0]

@@ -1,0 +1,24 @@
+PerTurbo Power Calculator
+Copyright (c) 2026 The PerTurbo Power Calculator authors
+
+The PerTurbo Power Calculator is free software: you can redistribute it and/or
+modify it under the terms of the GNU General Public License as published by the
+Free Software Foundation, either version 3 of the License, or (at your option)
+any later version. This matches the license of PerTurbo, which the calculator
+depends on.
+
+The PerTurbo Power Calculator is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY
+or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more
+details.
+
+You should have received a copy of the GNU General Public License along with
+the PerTurbo Power Calculator in the LICENSE file. If not, see
+https://www.gnu.org/licenses/.
+
+Retained MIT notice
+-------------------
+Earlier versions of the PerTurbo Power Calculator were distributed under the
+MIT License. The original copyright and permission notice is retained in
+LICENSES/MIT.txt. This GPL release does not withdraw permissions granted for
+earlier copies under the MIT License.

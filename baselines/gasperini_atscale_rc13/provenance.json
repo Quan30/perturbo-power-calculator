@@ -1,0 +1,40 @@
+{
+ "perturbo_version": "2.0.0rc13",
+ "perturbo_commit": "39462f979dec11e6b4bdfbb63e079ea0e1d7fc80",
+ "screen": "gasperini-k562",
+ "source": {
+  "file": "<manuscript_runs>/rc13_manuscript_39462f9_v1/fits/gasperini-k562/fitted.h5mu",
+  "sha256": "dff9c8a50a01656898415734b3b3a9fe459e0ac353a00139c5f8edec04c1eeb8",
+  "bytes": 3617293484
+ },
+ "compact_export": {
+  "file": "gasperini-k562.npz",
+  "sha256": "489c8da18f41317b2f2e600c21039b0a42063ad6d3a4a4d3842d9eae651e5bfc"
+ },
+ "lock": {
+  "status": "locked",
+  "purpose": "Canonical shared-effect fits for the manuscript",
+  "date": "2026-11-29",
+  "version": "2.0.0rc13",
+  "commit": "39462f979dec11e6b4bdfbb63e079ea0e1d7fc80",
+  "guide_effect_strategy": "shared",
+  "fit": {
+   "screen": "gasperini-k562",
+   "baseline_cells": 207324,
+   "axes": [
+    6598,
+    13135
+   ],
+   "rows": 86664730,
+   "finite_tests": 86664730,
+   "effect_estimates": 86664730,
+   "global_hits": 24882,
+   "bytes": 3617293484,
+   "path": "fits/gasperini-k562/fitted.h5mu",
+   "sha256": "dff9c8a50a01656898415734b3b3a9fe459e0ac353a00139c5f8edec04c1eeb8"
+  }
+ },
+ "setup_from": "gasperini_atscale_rc12 (same genes and baseline cells; checked)",
+ "converted_by": "scripts/rc13/compact_to_calculator_bundle.py",
+ "converted_utc": "2026-11-30T13:21:31+00:00"
+}
