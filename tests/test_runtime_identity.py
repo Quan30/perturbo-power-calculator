@@ -48,11 +48,30 @@ def test_wheels_are_told_apart_by_their_checksum():
     other = {**wheel, "archive_sha256": "ffffffff" + "0" * 56}
     with pytest.raises(rid.VersionMismatch, match="wheel 3032734b"):
         rid.check_versions(fit={"version": "2.0.0rc13"}, simulator=wheel, cli=other)
-    assert rid.describe({"version": "2.0.0rc13"}, wheel, wheel).endswith("CLI PerTurbo 2.0.0rc13 (wheel 3032734)")
+    assert rid.describe(RC13 | {"commit": None, "archive_sha256": wheel["archive_sha256"]}, wheel, wheel).endswith(
+        "CLI PerTurbo 2.0.0rc13 (wheel 3032734)")
 
 
-def test_matching_parts_pass():
-    assert rid.check_versions(fit={"version": "2.0.0rc13"}, simulator=RC13, cli=RC13)["consistent"] is True
+def test_matching_parts_pass_and_are_verified():
+    check = rid.check_versions(fit=RC13, simulator=RC13, cli=RC13)
+    assert check["consistent"] is True and check["verified"] is True and check["unverified"] == []
+    assert "UNVERIFIED" not in rid.describe(RC13, RC13, RC13)
+
+
+def test_same_version_with_incomparable_builds_is_flagged_not_passed():
+    """Luca's Figure 5 checklist ("Verify inputs"): a fit built at a Git commit and a runtime installed from the PyPI
+    wheel share a version but cannot be compared; that is recorded as unverified, not as the same build."""
+    wheel = {"version": "2.0.0rc13", "commit": None, "archive_sha256": "3032734b" + "0" * 56}
+    check = rid.check_versions(fit=RC13, simulator=wheel, cli=wheel)          # the manuscript fits + the PyPI install
+    assert check["consistent"] is True and check["verified"] is False
+    assert len(check["unverified"]) == 2 and all("builds not comparable" in u for u in check["unverified"])
+    assert rid.compare(wheel, wheel) == "same" and rid.compare(RC13, wheel) == "unverified"
+    assert rid.compare({"version": "2.0.0rc13"}, {"version": "2.0.0rc13"}) == "unverified"
+    line = rid.describe(RC13, wheel, wheel)
+    assert line.endswith("[UNVERIFIED: same version, builds not comparable for fit/simulator, fit/CLI]")
+    # a real difference still stops the run, even when another pair is only unverified
+    with pytest.raises(rid.VersionMismatch):
+        rid.check_versions(fit={"version": "2.0.0rc13"}, simulator=wheel, cli=RC12)
 
 
 @has_perturbo

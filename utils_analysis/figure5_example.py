@@ -53,6 +53,8 @@ def verify_baseline(cfg: dict) -> dict:
     prov = json.loads(prov_path.read_text())
     found = {"source_fit_sha256": (prov.get("source") or {}).get("sha256"), "perturbo_commit": prov.get("perturbo_commit")}
     for key, value in found.items():
+        if not cfg["baseline"].get(key):                  # nothing to compare against is not a pass
+            raise ConfigError(f"The configuration records no {key} for {cfg['baseline']['path']}")
         if value != cfg["baseline"][key]:
             raise ConfigError(f"Baseline {cfg['baseline']['path']}: {key} is {value}, the configuration expects "
                               f"{cfg['baseline'][key]}")

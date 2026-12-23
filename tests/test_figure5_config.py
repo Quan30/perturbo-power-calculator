@@ -28,6 +28,11 @@ def test_a_different_fit_is_refused():
     cfg["baseline"]["source_fit_sha256"] = "0" * 64
     with pytest.raises(fx.ConfigError, match="source_fit_sha256"):
         fx.verify_baseline(cfg)
+    # nothing to compare against is not a pass (Luca's "Verify inputs")
+    cfg = fx.load("figure5")
+    cfg["baseline"]["perturbo_commit"] = None
+    with pytest.raises(fx.ConfigError, match="records no perturbo_commit"):
+        fx.verify_baseline(cfg)
 
 
 def test_load_returns_a_fresh_copy():
