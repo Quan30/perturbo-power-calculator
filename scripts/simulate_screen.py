@@ -159,6 +159,8 @@ def main() -> None:
         raise SystemExit(str(err))
     print("[versions] " + rid.describe(runtime["fit"], runtime["simulator"], runtime["cli"])
           + (f"; allowed: {a.allow_version_mismatch}" if runtime["check"]["allowed_because"] else ""), flush=True)
+    for note in runtime["check"]["unverified"]:
+        print(f"[versions] UNVERIFIED: {note}; the run goes ahead and runtime.json records it", flush=True)
     ref = reference_screen(a.fitted, meta)
     moi = a.moi or max(ref["units_per_cell_mean"], 1.0)
     pairs = pd.read_csv(a.pairs).rename(columns={"gene": "ENSG.targetgene", "element": "gRNAgroup"})

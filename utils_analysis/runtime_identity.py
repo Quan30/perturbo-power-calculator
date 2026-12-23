@@ -8,7 +8,10 @@ Standard library only, so the cluster scripts can call it directly:
 Identities are dicts: {"version", "commit", "location", "python"} for a package (plus "archive", "archive_sha256" when
 it was installed from a wheel rather than Git); a CLI adds {"executable"}; the
 calculator is {"commit", "dirty", "root"}. ``check_versions`` refuses a run in which the input fit, the simulator and
-the inference CLI are different PerTurbo releases or commits, unless an explicit, recorded reason is given.
+the inference CLI are different PerTurbo releases or commits, unless an explicit, recorded reason is given. Parts with
+the same version whose builds cannot be compared (a Git commit on one side, only a wheel checksum or nothing on the
+other) are not treated as the same: the run goes ahead but is flagged "unverified" (Luca's Figure 5 checklist,
+"Verify inputs").
 """
 from __future__ import annotations
 
@@ -86,37 +89,50 @@ def file_sha256(path: str | Path, chunk: int = 1 << 24) -> str:
     return digest.hexdigest()
 
 
-def _same(a: dict, b: dict) -> bool:
-    """Same version, and the same commit (or wheel checksum) wherever both sides record one."""
+def compare(a: dict, b: dict) -> str:
+    """"same" (same version and the same commit or wheel checksum), "different", or "unverified": the same version, but
+    no commit or wheel checksum recorded on both sides, so the builds cannot be compared."""
     if a.get("version") is None or b.get("version") is None or a["version"] != b["version"]:
-        return False
+        return "different"
     if a.get("commit") and b.get("commit"):
-        return a["commit"] == b["commit"]
+        return "same" if a["commit"] == b["commit"] else "different"
     if a.get("archive_sha256") and b.get("archive_sha256"):
-        return a["archive_sha256"] == b["archive_sha256"]
-    return True
+        return "same" if a["archive_sha256"] == b["archive_sha256"] else "different"
+    return "unverified"
+
+
+def _build(d: dict) -> str:
+    return d.get("commit") or (f"wheel {d['archive_sha256'][:12]}" if d.get("archive_sha256") else "build not recorded")
 
 
 def check_versions(fit: dict, simulator: dict, cli: dict, allow_mismatch: str | None = None) -> dict:
-    """Compare the input fit, the simulator and the CLI. Returns {"consistent", "differences", "allowed_because"}.
+    """Compare the input fit, the simulator and the CLI.
 
-    Raises VersionMismatch when they differ (or a version is unknown) unless ``allow_mismatch`` gives the reason, which
-    is then part of the record. The fit carries a version (and a commit when recorded); runtimes carry both."""
+    Returns {"consistent", "verified", "differences", "unverified", "allowed_because"}. Raises VersionMismatch when they
+    differ (or a version is unknown) unless ``allow_mismatch`` gives the reason, which is then part of the record. Parts
+    with the same version whose builds cannot be compared are listed under "unverified" and make "verified" False; they
+    do not stop the run. The fit carries a version (and a commit when recorded); runtimes carry both."""
     parts = {"fit": fit, "simulator": simulator, "cli": cli}
-    differences = []
+    differences, unverified = [], []
     for name, ident in parts.items():
         if not ident.get("version"):
             differences.append(f"{name}: version unknown ({ident.get('error', 'not recorded')})")
     pairs = (("simulator", "cli"), ("fit", "simulator"), ("fit", "cli"))
     for a, b in pairs:
-        if parts[a].get("version") and parts[b].get("version") and not _same(parts[a], parts[b]):
-            ident = lambda d: d.get("commit") or (f"wheel {d['archive_sha256'][:12]}" if d.get("archive_sha256") else "commit not recorded")
-            differences.append(f"{a} {parts[a]['version']} ({ident(parts[a])}) != {b} {parts[b]['version']} ({ident(parts[b])})")
+        if not (parts[a].get("version") and parts[b].get("version")):
+            continue
+        result = compare(parts[a], parts[b])
+        if result == "different":
+            differences.append(f"{a} {parts[a]['version']} ({_build(parts[a])}) != {b} {parts[b]['version']} ({_build(parts[b])})")
+        elif result == "unverified":
+            unverified.append(f"{a} ({_build(parts[a])}) vs {b} ({_build(parts[b])}): same version {parts[a]['version']}, "
+                              "builds not comparable")
     if differences and not allow_mismatch:
         raise VersionMismatch("PerTurbo versions differ: " + "; ".join(differences)
                               + ". Use the same PerTurbo for simulation and inference (and ideally the fit), or pass "
                                 "--allow-version-mismatch '<reason>' to record why this is acceptable.")
-    return {"consistent": not differences, "differences": differences, "allowed_because": allow_mismatch if differences else None}
+    return {"consistent": not differences, "verified": not differences and not unverified, "differences": differences,
+            "unverified": unverified, "allowed_because": allow_mismatch if differences else None}
 
 
 def describe(fit: dict, simulator: dict, cli: dict) -> str:
@@ -124,7 +140,12 @@ def describe(fit: dict, simulator: dict, cli: dict) -> str:
     def one(name: str, d: dict) -> str:
         c, w = d.get("commit"), d.get("archive_sha256")
         return f"{name} PerTurbo {d.get('version') or 'unknown'}" + (f" ({c[:7]})" if c else f" (wheel {w[:7]})" if w else "")
-    return "; ".join([one("fit", fit), one("simulator", simulator), one("CLI", cli)])
+    line = "; ".join([one("fit", fit), one("simulator", simulator), one("CLI", cli)])
+    parts = {"fit": fit, "simulator": simulator, "CLI": cli}
+    names = list(parts)
+    loose = [f"{a}/{b}" for i, a in enumerate(names) for b in names[i + 1:]
+             if parts[a].get("version") and compare(parts[a], parts[b]) == "unverified"]
+    return line + (f" [UNVERIFIED: same version, builds not comparable for {', '.join(loose)}]" if loose else "")
 
 
 def log_line_matches(log: str | Path, cli: dict) -> bool:
@@ -152,9 +173,15 @@ def main() -> None:
     if a.compare is not None:
         before = json.loads(a.compare.read_text())
         for part in ("simulator", "cli"):
-            if before.get(part) and record.get(part) and not _same(before[part], record[part]):
+            if not (before.get(part) and record.get(part)):
+                continue
+            result = compare(before[part], record[part])
+            if result == "different":
                 print(f"FATAL: {part} PerTurbo changed since {a.compare}: {before[part]} -> {record[part]}", file=sys.stderr)
                 sys.exit(4)
+            if result == "unverified":
+                print(f"WARNING: {part} PerTurbo has the same version as in {a.compare}, but the builds cannot be compared "
+                      "(no commit or wheel checksum on both sides)", file=sys.stderr)
 
 
 if __name__ == "__main__":
