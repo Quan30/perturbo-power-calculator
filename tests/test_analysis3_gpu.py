@@ -31,7 +31,6 @@ from utils_analysis.analysis3 import (
     default_cells_per_group,
     filter_pair_power,
     filter_pairs,
-    load_default_analysis3,
     summarize_detection_by_expression_decile,
     summarize_power_by_expression_decile,
     validate_analysis3_artifact,
@@ -67,22 +66,6 @@ def test_direction_column_accepted_and_filters():
     bad = frame.assign(direction="sideways")
     with pytest.raises(ValueError):
         validate_analysis3_artifact(bad)
-
-
-def test_combined_default_artifacts_load_gasperini_first():
-    bundle = load_default_analysis3(ARTIFACTS)
-    power = bundle["power"]
-    assert len(power) == 180 and set(power["direction"]) <= {"increase", "decrease"}
-    datasets = [d for d, _ in available_dataset_modes(power)]
-    assert datasets[0].startswith("Gasperini-like") and datasets[1].startswith("Replogle-like")
-    assert len(bundle["pairs"]) == 3600 + 18000
-    assert set(bundle["calibration"]["dataset"]) == set(datasets)
-    rep = datasets[1]
-    assert default_cells_per_group(power, rep) == 100
-    assert default_cells_per_group(power.iloc[0:0], rep) == 100  # fallback
-    kw = dict(dataset=rep, effect_percent=25.0, cells_per_guide=100, depth_multiplier=1.0)
-    assert len(filter_pairs(bundle["pairs"], direction="decrease", **kw)) == 200
-    assert len(filter_pairs(bundle["pairs"], direction="increase", **kw)) in (0, 200)
 
 
 def test_qcut_decile_labels_are_one_to_n_and_keep_ties_together():

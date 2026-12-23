@@ -54,8 +54,6 @@ artifacts/*
 !artifacts/GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz
 !artifacts/gene_detection_summary.parquet
 # Analysis 3 design grids and the per-pair tables that train the empirical CRT engine
-!artifacts/analysis3_*_like_rc*.parquet
-!artifacts/analysis3_*_like_rc*_calibration.csv
 !artifacts/fig6_rc12_*
 !artifacts/engine_rc12_*
 !artifacts/gasperini_rc12_observed_cis.*

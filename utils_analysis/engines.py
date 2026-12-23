@@ -48,15 +48,23 @@ def normalize_family(name: str | None, fallback: str = "gasperini") -> str:
     return fallback
 
 
+ENGINE_TABLES = {"gasperini": "engine_rc12_gasperini_pairs.parquet",   # all-gene simulations (scripts/rc12/build_engine_gasperini.py)
+                 "replogle": "engine_rc12_replogle_pairs.parquet"}     # regulon simulations (scripts/rc12/build_engine_tables.py)
+
+
 def pairs_path(family: str) -> Path:
+    """The power model's training table: the bundled rc12 table, or the file named by the setting.
+
+    There is no fallback to older (rc11) tables (Luca's Figure 5 checklist, "Verify inputs"): a missing table is an error.
+    """
     fam = normalize_family(family)
-    if fam == "gasperini":
-        # all-gene simulations (scripts/rc12/build_engine_gasperini.py); the rc11 grid only if they are absent.
-        allgene = _ARTIFACTS / "engine_rc12_gasperini_pairs.parquet"
-        return Path(env(ENV_GASPERINI, allgene if allgene.exists() else _ARTIFACTS / "analysis3_gasperini_like_rc11_pairs.parquet"))
-    # rc12 regulon simulations (scripts/rc12/build_engine_tables.py); the rc11 grid only if they are absent.
-    rc12 = _ARTIFACTS / "engine_rc12_replogle_pairs.parquet"
-    return Path(env(ENV_REPLOGLE, rc12 if rc12.exists() else _ARTIFACTS / "analysis3_replogle_like_rc11_pairs.parquet"))
+    setting = ENV_GASPERINI if fam == "gasperini" else ENV_REPLOGLE
+    path = Path(env(setting, _ARTIFACTS / ENGINE_TABLES[fam]))
+    if not path.is_file():
+        raise FileNotFoundError(f"The {fam} power model's training table is missing: {path}. "
+                                f"It is bundled with the calculator as artifacts/{ENGINE_TABLES[fam]}; "
+                                f"or set PERTURBO_CALC_{setting} to your own table.")
+    return path
 
 
 def default_engine(dataset_family: str) -> EmpiricalPowerModel:
@@ -95,7 +103,6 @@ def engine_provenance(dataset_family: str) -> dict:
         meta = json.loads(sidecar.read_text())
         info.update({"perturbo": meta.get("perturbo"), "decision": meta.get("decision"),
                      "holdout": meta.get("holdout")})
-    elif "rc11" in path.name:
-        info.update({"perturbo": "PerTurbo 2.0.0rc11 design grids (to be replaced by rc12 simulations)",
-                     "decision": "BH q < 0.10 within each simulated screen"})
+    else:
+        info.update({"perturbo": "unverified: no provenance record next to the training table"})
     return info

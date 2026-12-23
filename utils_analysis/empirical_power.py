@@ -279,12 +279,3 @@ def empirical_power_table(model: EmpiricalPowerModel, baseline_means, cells, lfc
     mu, n, d, dep = (g.ravel() for g in grids)
     return pd.DataFrame({"baseline_mean": mu, "cells_per_arm": n, "lfc": d, "depth_multiplier": dep,
                          "power": model.power(mu, n, d, dep)})
-
-
-if __name__ == "__main__":
-    root = Path(__file__).resolve().parent.parent / "artifacts"
-    for name in ("gasperini", "replogle"):
-        model = EmpiricalPowerModel.from_parquet(root / f"analysis3_{name}_like_rc11_pairs.parquet", name)
-        tab = model.check_against_design_points(pd.read_parquet(root / f"analysis3_{name}_like_rc11.parquet"))
-        print(f"\n== {name}: n_pairs={model.n_pairs}  max={tab.attrs['max_abs_error']:.4f}  mean={tab.attrs['mean_abs_error']:.4f}")
-        print(tab.round(3).to_string(index=False))

@@ -201,17 +201,3 @@ def test_analysis2_page_shows_annotated_represented_eligible():
     assert not app.exception, app.exception
     labels = {m.label for m in app.metric}
     assert {"Annotated", "Represented", "Eligible", "Median per-target power", "Mean per-target power"} <= labels
-
-
-# ---- L2: the expression filter acts on pairs, not on whole design points -----------------------
-def test_design_power_from_pairs_reproduces_grids_and_filters_pairs():
-    from utils_analysis.analysis3 import design_power_from_pairs, load_default_analysis3
-    bundle = load_default_analysis3(ROOT / "artifacts")
-    power, pairs = bundle["power"], bundle["pairs"]
-    same = design_power_from_pairs(power, pairs, 0.0)
-    assert np.array_equal(same["n_detected"].to_numpy(), power["n_detected"].to_numpy())
-    assert np.array_equal(same["n_replicates"].to_numpy(), power["n_replicates"].to_numpy())
-    assert np.allclose(same["empirical_power"], power["empirical_power"], equal_nan=True)
-    strict = design_power_from_pairs(power, pairs, 1.0)
-    assert len(strict) == len(power)
-    assert (strict["n_replicates"] <= power["n_replicates"]).all() and (strict["n_replicates"] < power["n_replicates"]).any()

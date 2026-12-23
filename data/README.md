@@ -26,7 +26,6 @@ and `provenance.json` (PerTurbo version and commit, command, checksum of the fit
 | `engine_rc12_gasperini_pairs.parquet`, `engine_rc12_gasperini_provenance.json` | Analysis 1, Figure 5d curves, e–f | Training table of the cis power model: PerTurbo 2.0.0rc13 simulations of every Gasperini gene (one enhancer with 2 guides; 50–2,000 cells per guide, 0.5–2× depth, 10/25/50 % decreases and increases) |
 | `engine_rc12_replogle_pairs.parquet`, `engine_rc12_replogle_provenance.json` | Analysis 2, Figure 5g–i | Training table of the gene-set power model (rc12 genome-wide regulon simulations; 50–800 cells per perturbation, 0.5–2× depth) |
 | `allgene_rc12_*` | Analysis 1 (context) | Per-gene cis power of every Gasperini gene at a 35 % decrease (all-gene simulations, 50 screens per design) |
-| `analysis3_*_like_rc11*` | fallback only | Earlier rc11 design grids, used only if the tables above are missing |
 | `GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz` | Analysis 1 | Gasperini enhancer (guide group)–gene pairs with coordinates, from GEO GSE120861 |
 | `gasperini_gene_models.parquet`, `gasperini_element_coverage.csv` | Analysis 1, Figure 5e–f | Gene models and per-enhancer coverage (cells per guide) for the locus view |
 | `gene_detection_summary.parquet` | Analysis 1 | Per gene: number and fraction of Gasperini cells with ≥ 1 count |
