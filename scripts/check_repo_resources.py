@@ -10,12 +10,6 @@ ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = (
     'artifacts/GSE120861_gene_gRNAgroup_pair_table.at_scale.txt.gz',
     'artifacts/gene_detection_summary.parquet',
-    'artifacts/analysis3_gasperini_like_rc11.parquet',
-    'artifacts/analysis3_gasperini_like_rc11_pairs.parquet',
-    'artifacts/analysis3_gasperini_like_rc11_calibration.csv',
-    'artifacts/analysis3_replogle_like_rc11.parquet',
-    'artifacts/analysis3_replogle_like_rc11_pairs.parquet',
-    'artifacts/analysis3_replogle_like_rc11_calibration.csv',
     'baselines/gasperini_atscale_rc13/metadata.json',
     'baselines/gasperini_atscale_rc13/control_fit.npz',
     'baselines/gasperini_atscale_rc13/provenance.json',

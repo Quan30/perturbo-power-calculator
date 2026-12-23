@@ -8,9 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_bundled_design_grid_resources_are_not_ignored(tmp_path):
     paths = [
-        f'artifacts/analysis3_{family}_like_rc11{suffix}'
+        f'artifacts/engine_rc12_{family}_{suffix}'
         for family in ('gasperini', 'replogle')
-        for suffix in ('.parquet', '_pairs.parquet', '_calibration.csv')
+        for suffix in ('pairs.parquet', 'provenance.json')
     ]
     assert all((ROOT / path).is_file() for path in paths)
     # Also run from an extracted ZIP, which does not contain .git metadata.

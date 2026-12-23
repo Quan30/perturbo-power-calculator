@@ -26,7 +26,6 @@ REQUIRED_COLUMNS = {
 
 DEFAULT_DIRECTION = "decrease"
 DIRECTIONS = ("decrease", "increase")
-RC11_STEMS = ("analysis3_gasperini_like_rc11", "analysis3_replogle_like_rc11")
 
 
 def dataset_sort_key(dataset: str) -> tuple[int, str]:
@@ -528,87 +527,6 @@ def split_expression_power_by_cells(comparison: pd.DataFrame) -> dict[int, pd.Da
         if not panel.empty:
             panels[int(cpg)] = panel.reset_index(drop=True)
     return panels
-
-
-# ---------------------------------------------------------------------------
-# PerTurbo rc11 design-grid artifacts (default for Analysis 3)
-# ---------------------------------------------------------------------------
-
-def default_artifact_paths(artifact_dir: str | Path) -> dict[str, Path]:
-    """Paths of the bundled design-grid artifacts, keyed by file stem."""
-    base = Path(artifact_dir)
-    return {stem: base / f"{stem}.parquet" for stem in RC11_STEMS}
-
-
-def load_default_analysis3(artifact_dir: str | Path) -> dict[str, pd.DataFrame]:
-    """Load and concatenate the two rc11 design-grid artifacts with companions.
-
-    Returns ``power`` (design-level rows, Gasperini-like first), ``pairs`` (per-pair
-    results with a ``dataset`` column; empty if no companion exists) and
-    ``calibration`` (null calibration with a ``dataset`` column).
-    """
-    base = Path(artifact_dir)
-    power_parts, pair_parts, calib_parts = [], [], []
-    for stem, path in default_artifact_paths(base).items():
-        if not path.exists():
-            continue
-        power = load_analysis3_artifact(path)
-        names = power["dataset"].astype(str).unique().tolist()
-        label = names[0] if len(names) == 1 else stem
-        power_parts.append(power)
-        pairs_path = base / f"{stem}_pairs.parquet"
-        if pairs_path.exists():
-            pairs = pd.read_parquet(pairs_path)
-            pairs.insert(0, "dataset", label)
-            pair_parts.append(pairs)
-        calib_path = base / f"{stem}_calibration.csv"
-        if calib_path.exists():
-            calib = pd.read_csv(calib_path)
-            calib.insert(0, "dataset", label)
-            calib_parts.append(calib)
-    if not power_parts:
-        raise FileNotFoundError(f"No Analysis 3 design-grid artifacts found in {base}")
-    power = pd.concat(power_parts, ignore_index=True)
-    power = power.assign(_k=power["dataset"].map(lambda d: dataset_sort_key(d)[0])).sort_values("_k", kind="stable").drop(columns="_k").reset_index(drop=True)
-    return {
-        "power": power,
-        "pairs": pd.concat(pair_parts, ignore_index=True) if pair_parts else pd.DataFrame(),
-        "calibration": pd.concat(calib_parts, ignore_index=True) if calib_parts else pd.DataFrame(),
-    }
-
-
-def design_power_from_pairs(power: pd.DataFrame, pairs: pd.DataFrame, min_expression: float) -> pd.DataFrame:
-    """Design-point power recomputed from the pairs that pass the expression filter (audit L2).
-
-    A design-grid row summarizes every pair of its design point, and its ``baseline_expression``
-    is their median, so filtering rows on it drops whole design points. Here each design-grid row
-    (``pair_id`` = design point) gets ``n_detected``, ``n_replicates`` (pairs) and
-    ``empirical_power`` from its tested pairs with ``exp(baseline_log_mean) >= min_expression``;
-    rows of other artifacts are returned unchanged. A design point with no remaining pair gets
-    no power (NaN), not zero.
-    """
-    if pairs.empty or "design_point" not in pairs.columns:
-        return power
-    work = pairs.copy()
-    if "tested" in work:
-        work = work.loc[work["tested"].astype(bool)]
-    work = work.loc[np.exp(pd.to_numeric(work["baseline_log_mean"], errors="coerce")) >= float(min_expression)]
-    agg = work.groupby(["dataset", "design_point", "depth_multiplier"], as_index=False).agg(
-        _n_detected=("detected", "sum"), _n=("detected", "size"),
-        _median_expression=("baseline_log_mean", lambda v: float(np.exp(np.median(v)))))
-    out = power.copy()
-    grid_rows = out["dataset"].astype(str).isin(set(pairs["dataset"].astype(str))) & out["pair_id"].astype(str).isin(
-        set(pairs["design_point"].astype(str)))
-    keyed = out.loc[grid_rows, ["dataset", "pair_id", "depth_multiplier"]].reset_index()
-    keyed["depth_multiplier"] = keyed["depth_multiplier"].astype(float)
-    agg["depth_multiplier"] = agg["depth_multiplier"].astype(float)
-    merged = keyed.merge(agg.rename(columns={"design_point": "pair_id"}), on=["dataset", "pair_id", "depth_multiplier"], how="left").set_index("index")
-    n = merged["_n"].fillna(0).astype(int)
-    out.loc[merged.index, "n_replicates"] = n
-    out.loc[merged.index, "n_detected"] = merged["_n_detected"].fillna(0).astype(int)
-    out.loc[merged.index, "empirical_power"] = np.where(n > 0, merged["_n_detected"].fillna(0) / n.where(n > 0, 1), np.nan)
-    out.loc[merged.index, "baseline_expression"] = merged["_median_expression"].fillna(0.0)
-    return out
 
 
 def default_cells_per_group(frame: pd.DataFrame, dataset: str, fallback: int = 100) -> int:

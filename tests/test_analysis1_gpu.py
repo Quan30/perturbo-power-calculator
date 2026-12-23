@@ -93,6 +93,8 @@ def test_default_engine_family_inference_and_env_override(tmp_path, monkeypatch)
     seen = {}
     monkeypatch.setattr(engines.EmpiricalPowerModel, "from_parquet",
                         classmethod(lambda cls, path, label="": seen.setdefault("p", (str(path), label)) or "m"))
+    for name in ("g.parquet", "r.parquet"):
+        (tmp_path / name).touch()                     # a user's own tables must exist: no silent fallback
     monkeypatch.setenv("PERTURBO_CALC_" + engines.ENV_GASPERINI, str(tmp_path / "g.parquet"))
     monkeypatch.setenv("PERTURBO_CALC_" + engines.ENV_REPLOGLE, str(tmp_path / "r.parquet"))
     engines.default_engine("cis")
