@@ -222,9 +222,10 @@ def draw():
 
     f.row_header(3, 1211, 'Estimate trans power for a perturbation on a gene set')
     f.cartoon(ca.draw_trans, 44, 1253, 265, 105)
-    f.lines(340, 1258, ['Input: variant, enhancer or gene perturbation + gene set',
-                        'Example: GATA1 enhancer; CollecTRI GATA1 targets; Gasperini K562', 'Assumed decrease: 20%'], 15, 24)
-    f.panel('g', 45, 1358, 305, 218, 'Power per target', (120, 490, 264, 610))
+    f.lines(340, 1258, ['Input: variant, enhancer or gene perturbation + gene set', 'Assumed decrease: 20%',
+                        'Example: GATA1 enhancer; CollecTRI GATA1 targets; Gasperini K562'], 15, 24)
+    # Luca, 23 Dec: label the set (the legend gives the full "65 eligible CollecTRI GATA1 targets")
+    f.panel('g', 45, 1358, 305, 218, f"Power per target · {gs['summaries']['original']['n_eligible']:.0f} GATA1 targets", (120, 490, 264, 610))
     f.panel('h', 389, 1358, 319, 255, 'Predicted and observed calls', (267, 491, 402, 619))
     f.panel('i', 746, 1358, 308, 218, 'Power to detect a gene set', (402, 491, 519.1, 614.5))
     go, gr = gs['designs']['original'], gs['designs']['recommended']
@@ -233,15 +234,15 @@ def draw():
     f.dot(52, 1634, '#9CA3AA', False)
     f.text(63, 1627, f"Original: {go[0]} cells/guide, {k_fmt(base_umis * go[1])} UMIs/cell; {so['n_powered']:.0f}/{so['n_eligible']:.0f} ≥ 80%", 12)
     f.dot(52, 1652, BLUE)
-    f.text(63, 1645, f"Recommended: {gr[0]} cells/guide, {k_fmt(base_umis * gr[1])} UMIs/cell; {sr['n_powered']:.0f}/{sr['n_eligible']:.0f} ≥ 80%", 12)
+    f.text(63, 1645, f"Cis-selected: {gr[0]} cells/guide, {k_fmt(base_umis * gr[1])} UMIs/cell; {sr['n_powered']:.0f}/{sr['n_eligible']:.0f} ≥ 80%", 12)
     f.text(746, 1604, 'Targets that respond (%; 20% decrease)', 12.5)
-    # panel i (two-proportion Fisher test, Matthias 18 Dec): original and recommended design against the share of targets
-    # responding; red dotted = an unrelated set (nothing responds)
+    # panel i (two-proportion Fisher test, Matthias 18 Dec): original and cis-selected design against the share of targets
+    # responding; red dotted = the analytical null (nothing responds; Luca, 23 Dec)
     simple = json.loads((Path(__file__).resolve().parents[3] / 'configs' / 'figure5.json').read_text())['trans']['set_test_simple']
     f.line(748, 1634, 765, 1634, color='#9CA3AA', width=2.4); f.text(771, 1627, 'original', 12)
-    f.line(830, 1634, 847, 1634, color=BLUE, width=2.4); f.text(853, 1627, 'recommended', 12)
+    f.line(830, 1634, 847, 1634, color=BLUE, width=2.4); f.text(853, 1627, 'cis-selected', 12)
     f.c.saveState(); f.c.setDash(1, 2); f.line(943, 1634, 960, 1634, color='#C2410C', width=2); f.c.restoreState()
-    f.text(966, 1627, 'unrelated set', 12)
+    f.text(966, 1627, 'analytical null', 12)
     f.text(748, 1645, f"background DE proportion {100 * simple['background_fraction']:g}%; Fisher p < {simple['alpha']:g}", 12)
     f.c.showPage(); f.c.save()
 

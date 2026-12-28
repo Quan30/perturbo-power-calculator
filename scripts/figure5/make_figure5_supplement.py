@@ -47,8 +47,11 @@ SCREEN_NAMES = {"gasperini": "Gasperini (enhancer screen)", "gwps": "Replogle ge
 # Panels e-f: GATA1 in the genome-wide screen. Its own coverage (46) is below the gene-set model's cells, and Figure 5's
 # recommended design applied to it (46 x 100/178 = 26 cells at 4x) is outside the model; so the second design is a named
 # scenario, not "recommended" (Jiaqi, 9 Dec): the screen's recommended cells per perturbation at the model's maximum depth.
-GATA1_DESIGN_NAMES = {"original": "original (own coverage)", "recommended": "screen-recommended cells, 2×"}
-GATA1_BAR_NAMES = {"original": "original", "recommended": "100 cells, 2×"}           # panel f bars (short; e's legend has the full names)
+def gata1_names(designs: dict) -> tuple[dict, dict]:
+    """Display names of the two GATA1 designs (panel e legend, panel f bars), from the designs themselves."""
+    (rc, rd) = designs["recommended"]
+    return ({"original": "original (own coverage)", "recommended": f"screen-recommended cells, {rd:g}×"},
+            {"original": "original", "recommended": f"{rc} cells, {rd:g}×"})
 
 
 # ==== data ============================================================================================================
@@ -81,9 +84,9 @@ OUTSIDE = "outside the model's simulated range"
 
 
 def shared_targets(eligibility: pd.DataFrame) -> pd.DataFrame:
-    """CollecTRI targets eligible in every screen, matched by stable gene ID (Luca, 16 Dec: Figure 4 S7 counts 56).
+    """CollecTRI targets eligible in every screen, matched by stable gene ID (the comparison across screens of panel g).
 
-    Eligible by expression = in the screen's fit with a unique symbol and >= 0.1 UMIs per cell (Figure 4 S7's rule): the
+    Eligible by expression = in the screen's fit with a unique symbol and >= 0.1 UMIs per cell: the
     reasons 'eligible' and 'outside the model's simulated range'. Panel g also needs a gene-set-model estimate, so a
     target whose expression lies outside the model's range is shared by expression but has no estimate in that screen.
     One row per gene ID; the two Gasperini guide groups share one gene axis."""
@@ -190,9 +193,10 @@ def panel_gata1_screens(ax, c: dict) -> None:
         color = SCREEN_COLORS[r.screen]
         obs = 100 * r.observed_called / r.observed_eligible
         pred = 100 * r.n_powered / max(r.n_eligible, 1)
-        ax.barh(yi, obs, color=color, height=0.55)
-        ax.text(obs + 2, yi - 0.03, f"{r.observed_called}/{r.observed_eligible}", va="center", fontsize=5.4)
-        ax.plot(pred, yi + 0.36, marker="D", ms=3.0, mfc="white" if r.clipped else DARK, mec=DARK, mew=0.6, ls="")
+        ax.barh(yi + 0.17, obs, color=color, height=0.32)                            # observed: called in the real screen
+        ax.text(obs + 2, yi + 0.17, f"{r.observed_called}/{r.observed_eligible} called", va="center", fontsize=5.2)
+        ax.barh(yi - 0.17, pred, color="white", edgecolor=color, hatch="////" if r.clipped else None, lw=0.8, height=0.32)
+        ax.text(pred + 2, yi - 0.17, f"{r.n_powered}/{max(r.n_eligible, 1)} predicted", va="center", fontsize=5.2)
         unit = r.unit.replace("cells per guide", "cells/guide").replace("cells per perturbation", "cells/perturbation")
         cells = f"{r.cells:,.0f} {unit}"
         if r.pooling:                                  # Gasperini: 2 guides; cells with either guide
@@ -206,10 +210,10 @@ def panel_gata1_screens(ax, c: dict) -> None:
     ax.set_xlim(0, 105)
     ax.set_xticks([0, 25, 50, 75, 100])
     ax.set_xlabel(f"Eligible {TF} targets (%)")
-    ax.legend(handles=[patches.Patch(color="#9aa0a6", label="called in the real screen (q < 0.1)"),
-                       plt.Line2D([], [], marker="D", ms=3, mfc=DARK, mec=DARK, ls="", label=f"predicted ≥ {TARGET:.0%} power ({TRANS_EFFECT:.0f}%)"),
-                       plt.Line2D([], [], marker="D", ms=3, mfc="white", mec=DARK, ls="",
-                                  label="predicted at the end of the model's cell range (real cells outside it)")],
+    ax.legend(handles=[patches.Patch(color="#9aa0a6", label="observed: called in the real screen (q < 0.1)"),
+                       patches.Patch(facecolor="white", edgecolor="#6b7280", label=f"predicted: ≥ {TARGET:.0%} power ({TRANS_EFFECT:.0f}% decrease)"),
+                       patches.Patch(facecolor="white", edgecolor="#6b7280", hatch="////",
+                                     label="predicted at the end of the model's cell range (real cells outside it)")],
               loc="upper left", bbox_to_anchor=(-1.25, -0.30), ncol=1, frameon=False, fontsize=5.6, handlelength=1)
 
 
@@ -273,7 +277,7 @@ def build(sd: dict, gd: dict, data: dict, c: dict) -> plt.Figure:
     _label(ax_b, "b", "Power by expression")
     ax_c = axes(0, 5.15, 1.55)
     panel_screen_curves(ax_c, c)
-    _label(ax_c, "c", "Two screen designs at 1× depth")
+    _label(ax_c, "c", "Two different tasks at 1× depth")
 
     obs = observed_gata1(data)
     gw_cells = int(obs.loc[obs["screen"].eq("gwps"), "cells"].iloc[0])
@@ -281,10 +285,11 @@ def build(sd: dict, gd: dict, data: dict, c: dict) -> plt.Figure:
     heat = panel_effect_heatmap(ax_d, data, "gwps", gw_cells)
     ax_d.set_title(f"$\\bf{{d}}$  {TF}: effect size × cells", loc="left", pad=13).set_x(-0.40)   # room for the ▼ note
     ax_e = axes(1, 3.25, 1.30)
-    panel_g(ax_e, gd, names=GATA1_DESIGN_NAMES, unit="cells/perturbation")
+    design_names, bar_names = gata1_names(gd["designs"])
+    panel_g(ax_e, gd, names=design_names, unit="cells/perturbation")
     _label(ax_e, "e", f"Power per {TF} target")
     ax_f = axes(1, 5.65, 0.95)
-    panel_h_counts(ax_f, gd, obs_heading="Observed: real screen (q < 0.1)", names=GATA1_BAR_NAMES, predicted_word="Predicted")
+    panel_h_counts(ax_f, gd, obs_heading="Observed: real screen (q < 0.1)", names=bar_names, predicted_word="Predicted")
     _label(ax_f, "f", "Predicted and observed calls").set_x(H_LEFT)
 
     ax_g = axes(2, 1.85, 1.40)
@@ -330,7 +335,7 @@ def write_legend(path: Path, sd: dict, gd: dict, data: dict, c: dict) -> None:
     no_est = ", ".join(f"{r['gene_symbol']} ({r[gas_col]:.0f} UMIs per cell in Gasperini)" for _, r in sh.loc[~est].iterrows()
                        ) if gas_col in sh.columns else ""
     shtxt = (f" By stable gene ID, {int(est.sum())} targets are eligible with a power estimate in all three screens; "
-             f"{len(sh)} are eligible by expression alone (in the fit, ≥ 0.1 UMIs per cell; the rule of Figure 4 S7): the extra "
+             f"{len(sh)} are eligible by expression alone (in the fit, ≥ 0.1 UMIs per cell): the extra "
              f"{'target is' if (~est).sum() == 1 else 'targets are'} {no_est}, expressed above the gene-set model's simulated "
              "range, so without an estimate. List: S_g_gata1_shared_targets.csv.") if gas_col in sh.columns else ""
     # c: the two screen-design simulations described separately; they do not rank the screens (Luca, 16 Dec)
@@ -339,8 +344,8 @@ def write_legend(path: Path, sd: dict, gd: dict, data: dict, c: dict) -> None:
         x = data["pairs"].loc[data["pairs"]["screen"].eq(screen)].drop_duplicates(["element", "gene_id"])["population_mean_umis"]
         return len(x), float(x.median()), int((x < 0.1).sum())
     (g_n, g_med, g_low), (t_n, t_med, t_low) = _effects("gasperini_cis"), _effects("gwps_trans")
-    ctxt = (f"**c**, Average power at the real depth (1×) against cells, for the two screen-design simulations; the curves answer "
-            f"different questions and do not rank the screens. Gasperini (cis; Figure 5b): {g_n:,} planted enhancer–gene effects, "
+    ctxt = (f"**c**, A comparison of two different tasks, not of two screens: average power at the real depth (1×) against "
+            f"cells for the two screen-design simulations; the curves answer different questions and do not rank the screens. Gasperini (cis; Figure 5b): {g_n:,} planted enhancer–gene effects, "
             f"each on a gene drawn at random from its enhancer's candidate genes (median {g_med:.2g} UMIs per cell; {g_low} below "
             f"0.1), among {int(gp['spec']['n_elements']):,} simulated enhancers with 2 guides each; BH over the "
             f"{int(gp['bh_denominator'][0]):,} candidate pairs; cells are counted per guide and a cell carries about "
@@ -382,7 +387,9 @@ the trans genes called for one real genome-wide perturbation, lowered by {EFFECT
 simulated screens per design; hits at BH q < 0.1 over all {bh:,} tests. Because the true effects copy the real screen's calls,
 these numbers are closer to rediscovery than to a prospective effect on every gene. **a**, Average power (%) and cost of the full
 experiment ({int(ref['n_units']):,} perturbations, one per cell; prices as in Figure 5). Dashed line: budget ${sd['budget']:,.0f}.
-Red square: original design (~{sd['original_cells']:.0f} cells per perturbation, {ref['mean_umis_per_cell']:,.0f} UMIs per cell).
+Red square: original design (~{sd['original_cells']:.0f} cells per perturbation, {ref['mean_umis_per_cell']:,.0f} UMIs per cell). Depth conventions:
+in a–c, 1× is the screen's mean total of {ref['mean_umis_per_cell']:,.0f} UMIs per cell over all {int(ref['n_cells']):,} cells; the gene-set
+model (d–g) counts depth as the sum of per-gene mean UMIs over the genes in the fit, {gd['depth_umis']:,.0f} per cell at 1×.
 Star: recommended design ({rec['cells']} cells per perturbation, {rec['umis_per_cell']:,.0f} UMIs per cell; ${rec['cost']:,.0f}).
 **b**, Average power by expression quintile of the {len(sd['at_rec']):,} true effects (the trans genes of the 200 simulated
 perturbations; Q1 lowest to Q5 highest), original vs recommended design. {ctxt}
@@ -400,9 +407,10 @@ model's range (50–800 cells, at most 2× depth), so it cannot be evaluated.
 **f**, Predicted number of targets called if every eligible target changes by {TRANS_EFFECT:.0f}% (sum of the per-target powers in e) under
 the two designs, and the targets called in the real screen (q < 0.1); not directly comparable (see Figure 5h).
 
-**g–h**, Comparisons across screens. **g**, {TF} targets called in each real screen (bars) and predicted to reach
-≥ {TARGET:.0%} power at that screen's own coverage for a {TRANS_EFFECT:.0f}% decrease (diamonds; open, coverage outside the model's 50–800 cells,
-evaluated at the nearest end of that range, so not a prediction at the real coverage). Gasperini guide groups use cells per guide, the
+**g–h**, Comparisons across screens. **g**, Two separate quantities per screen: {TF} targets called in the real screen (observed,
+filled bar) and targets predicted to reach ≥ {TARGET:.0%} power at that screen's own coverage for a {TRANS_EFFECT:.0f}% decrease (predicted,
+open bar; hatched, coverage outside the model's 50–800 cells, evaluated at the nearest end of that range, so not a prediction at the
+real coverage). They are not comparable counts: one is observed, the other assumes every target changes. Gasperini guide groups use cells per guide, the
 gene-set model's input in Figure 5g–i:
 {gtxt}.{etxt}{shtxt} **h**, Mean power of every simulated regulon at {fig6.REFERENCE_CELLS} cells per perturbation and lnFC −0.25 (a 22% decrease: the simulated effect
 nearest 20%, kept as simulated and not relabelled)
@@ -432,7 +440,7 @@ def main() -> None:
             "recommended": (int(np.clip(sd["rec"]["cells"], lo, hi)), design_model.snap_depth(sd["rec"]["depth"], (0.5, 1.0, 2.0)))}
     gd = gene_set_data(sd, None, baseline=GWPS, designs=gdes)
     gd["own_cells"] = gw_cells
-    gd["design_names"] = GATA1_DESIGN_NAMES
+    gd["design_names"], bar_names = gata1_names(gd["designs"])
     gd["observed"] = pd.DataFrame([{"element": f"genome-wide {r.element.split('_')[1]}", "n_tested": int(r.n_eligible),
                                     "n_called": int(r.n_called), "n_eligible": int(r.n_eligible), "cells": int(r.cells)}
                                    for r in obs.loc[obs["screen"].eq("gwps")].itertuples()])
@@ -444,7 +452,7 @@ def main() -> None:
     sd["costed"].drop(columns=["screen"], errors="ignore").to_csv(out / "source_data" / "S_a_design_grid_gwps.csv", index=False)
     heat.to_csv(out / "source_data" / "S_d_gata1_effect_sizes_gwps.csv")
     group_table(sd).to_csv(out / "source_data" / "S_b_expression_quintiles_gwps.csv", index=False)      # panel b
-    calls = [{"kind": "predicted", "design": k, "label": GATA1_BAR_NAMES.get(k, k), "cells": gd["designs"][k][0],
+    calls = [{"kind": "predicted", "design": k, "label": bar_names.get(k, k), "cells": gd["designs"][k][0],
               "depth": gd["designs"][k][1], "n_eligible": int(gd["results"][k]["power"].notna().sum()),
               "targets_called": float(gd["results"][k]["power"].dropna().sum())} for k in gd["designs"]]
     calls += [{"kind": "observed (q < 0.1)", "design": "real screen", "label": str(r.element), "cells": int(r.cells),
@@ -460,7 +468,7 @@ def main() -> None:
     pd.concat([v.assign(screen=k) for k, v in c["curves"].items()]).to_csv(out / "source_data" / "S_i_screen_curves.csv", index=False)
     numbers = {"gwps_recommended": sd["rec"], "gwps_budget": sd["budget"], "gwps_original_cells": sd["original_cells"],
                "gwps_average_power": {"original": float(sd["at_orig"]["pair_power"].mean()), "recommended": float(sd["at_rec"]["pair_power"].mean())},
-               "gata1_gwps_designs": gd["designs"], "gata1_gwps_design_names": GATA1_DESIGN_NAMES, "gata1_gwps_own_cells": gw_cells, "gata1_gwps_umis_1x": float(gd["depth_umis"]),
+               "gata1_gwps_designs": gd["designs"], "gata1_gwps_design_names": gd["design_names"], "gata1_gwps_own_cells": gw_cells, "gata1_gwps_umis_1x": float(gd["depth_umis"]),
                "gata1_gwps_powered": {k: {"n_powered": int(v["n_powered"]), "n_eligible": int(v["n_eligible"])} for k, v in gd["summaries"].items()}, "gata1_across_screens": c["gata1"].to_dict("records"),
                "regulons_compared": int(len(c["regulons"])), "regulon_counts": c["regulon_counts"],
                "gata1_shared_targets": {"eligible_by_expression": int(len(c["shared"])),

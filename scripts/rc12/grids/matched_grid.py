@@ -29,6 +29,11 @@ Replogle trans (low MOI, GWPS): real targets with significant trans pairs in the
 gene set at the fixed lnFC (coverage = cells per construct). CRT: UMI_count offset, gem_group
 batch, control-anchored; BH screen-wide over every tested pair. Null pseudo-targets give a null check.
 
+Options added 28 Dec (Luca's 23 Dec review): "gene_set": {..., "test_all_genes": true[, "test_only_set_element": true]}
+tests every fitted gene for the gene-set enhancer (set genes planted, the rest null); "random_effects": {"fraction": f}
+(low MOI) plants the effect on a random fraction f of each sampled perturbation's nonself genes and tests all of them;
+"bh_family": "per_element" applies BH within each perturbation's tested genes; collect also records the realized FDP.
+
 Subcommands: design | simulate | collect | summarize (same run layout as fixed_design_grid.py).
 """
 from __future__ import annotations
@@ -121,13 +126,48 @@ def cmd_design(args) -> None:
             if gene_set["element"] in candidates:
                 raise SystemExit(f"gene_set element {gene_set['element']!r} is also a real element of the map")
             elements = elements + [gene_set["element"]]
-            rows += [{"element": gene_set["element"], "gene_id": g, "planted": True} for g in dict.fromkeys(set_ids)]
+            if gene_set.get("test_all_genes"):
+                # Luca, 23 Dec: test every fitted gene for this perturbation; the set's genes are planted, the rest null.
+                # With "test_only_set_element" the other enhancers stay in the screen (same MOI) but are not tested.
+                if gene_set.get("test_only_set_element"):
+                    rows = []
+                    planted = {}
+                set_lookup = set(set_ids)
+                rows += [{"element": gene_set["element"], "gene_id": g, "planted": g in set_lookup} for g in gene_ids]
+            else:
+                rows += [{"element": gene_set["element"], "gene_id": g, "planted": True} for g in dict.fromkeys(set_ids)]
         truth = pd.DataFrame(rows)
         truth[["element", "gene_id"]].rename(columns={"gene_id": "gene"}).to_csv(out / "pairs_to_test.csv", index=False)
         n_ntc = int(spec.get("n_ntc", 50))
         extra = {"elements": elements + [f"{NTC_PREFIX}{i}" for i in range(n_ntc)], "n_ntc": n_ntc,
                  "guides_per_element": int(spec["guides_per_element"]), "moi": float(spec["moi"]),
                  "candidate_family_size": int(len(truth))}
+    elif spec.get("random_effects"):
+        # Luca, 23 Dec (S21 pilot): sample real perturbations, plant the effect on a random fraction of each one's eligible
+        # nonself genes (every fitted gene except the perturbation's own target), keep every other gene in testing.
+        re_spec = spec["random_effects"]
+        key = re_spec.get("perturbation_obs_key", "gene_transcript")
+        labels = pd.Series(rna.obs[key].astype(str).unique())
+        labels = labels.loc[~labels.str.contains(re_spec.get("control_substring", "non-targeting"))]
+        targets = sorted(rng.choice(sorted(labels), size=int(spec["n_targets"]), replace=False).tolist())
+        fraction = float(re_spec["fraction"])
+        gene_arr = np.asarray(gene_ids, dtype=object)
+        rows = []
+        for i, target in enumerate(targets):
+            own = target.rsplit("_", 1)[-1]
+            eligible = gene_arr[gene_arr != own]
+            n_resp = int(round(fraction * len(eligible)))
+            responders = set(rng.choice(eligible, size=n_resp, replace=False).tolist())
+            rows += [{"element": f"sim{i:03d}_{target}", "source_target": target, "gene_id": g, "planted": g in responders}
+                     for g in eligible]
+        truth = pd.DataFrame(rows)
+        truth[["element", "gene_id"]].rename(columns={"gene_id": "gene"}).to_csv(out / "pairs_to_test.csv", index=False)
+        n_null = int(spec["n_null_targets"])
+        elements = pd.unique(truth["element"]).tolist()
+        extra = {"elements": elements + [f"{NULL_PREFIX}{i:02d}" for i in range(n_null)], "n_null_targets": n_null,
+                 "n_controls": int(spec["n_controls"]), "random_effects": re_spec,
+                 "responders_per_target": int(truth.groupby("element")["planted"].sum().iloc[0]),
+                 "eligible_genes_per_target": int(truth.groupby("element").size().iloc[0])}
     else:
         import pyarrow.dataset as ds
 
@@ -318,6 +358,18 @@ def cmd_collect(args) -> None:
     else:
         family = full
         family_name = "every pair the run tested (screen-wide BH)"
+    if design["spec"].get("bh_family") == "per_element":
+        # Luca, 23 Dec: BH q < 0.1 within each perturbation's own test family (its pairs in truth.parquet), not pooled
+        keys = truth[["element", "gene_id"]]
+        family = family.merge(keys, on=["element", "gene_id"], how="inner").copy()
+        family[q_col] = np.nan
+        for _, idx in family.groupby("element").groups.items():
+            pv = family.loc[idx, p_col].to_numpy(float)
+            ok = np.isfinite(pv)
+            qv = np.full(pv.shape, np.nan)
+            qv[ok] = harness_high.benjamini_hochberg(pv[ok])
+            family.loc[idx, q_col] = qv
+        family_name = "each perturbation's own tested genes (BH within the perturbation)"
     fam_p = family[p_col].to_numpy(float)
     pairs = truth[["element", "gene_id", "planted"]].merge(family[["element", "gene_id", p_col, q_col]], on=["element", "gene_id"], how="left")
     pairs = pairs.rename(columns={p_col: "p_value", q_col: "q_family"})
@@ -337,6 +389,8 @@ def cmd_collect(args) -> None:
         "unplanted_in_family": int(len(nulls)),
         "unplanted_called_q": int((nulls["q_family"] < q).sum()),
         "unplanted_fpr_p05": float((nulls["p_value"] < 0.05).mean()) if len(nulls) else float("nan"),
+        # realized false discovery proportion: unplanted calls among all calls of the screen (0 if nothing is called)
+        "realized_fdp": (lambda c, f: float(f / c) if c else 0.0)(int((pairs["q_family"] < q).sum()), int((nulls["q_family"] < q).sum())),
         "null_element_pairs": int(p_null_el.size),
         "null_element_fpr_p05": float(np.mean(p_null_el < 0.05)) if p_null_el.size else float("nan"),
         "covariates": _resolved_covariates(result_dir),

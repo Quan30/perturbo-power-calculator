@@ -54,7 +54,7 @@ def draw():
     f.text(45,132,'Input: Replogle K562 genome-wide; 11,187 perturbations; budget $260K',15)
     f.panel('a',45,166,342,290,'Power and cost per design',(15,52,197,211))
     f.panel('b',408,166,305,290,'Power by expression',(207,54,350,209))
-    f.panel('c',736,166,319,290,'Two screen designs at 1× depth',(357,53,509,213))
+    f.panel('c',736,166,319,290,'Two different tasks at 1× depth',(357,53,509,213))
 
     section(f,511,440,'Estimate trans power for a perturbation on a gene set',3,'Figure 5, application 3')
     f.text(45,561,'Input: GATA1 knockdown + CollecTRI GATA1 targets; Replogle K562 genome-wide',15)

@@ -1109,7 +1109,7 @@ def simple_set_chart(curve: pd.DataFrame, target_power: float | None = None, eff
     if len(un):
         fp = 100 * float(un["power"].iloc[0])
         fig.add_hline(y=fp, line=dict(color="#C2410C", dash="dot", width=2),
-                      annotation_text=f"unrelated set (nothing responds): {fp:.1f} %", annotation_position="top right",
+                      annotation_text=f"analytical null (nothing responds): {fp:.1f} %", annotation_position="top right",
                       annotation_font_color="#C2410C")
     if target_power is not None:
         fig.add_hline(y=100 * target_power, line=dict(color="#31333f", dash="dot", width=1))

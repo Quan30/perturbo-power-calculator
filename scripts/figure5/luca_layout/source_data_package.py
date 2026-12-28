@@ -94,6 +94,15 @@ def main_sheets(src: Path, luca_src: Path, num: dict) -> list[tuple[str, str, pd
                                   "simulated_mc_se": "Monte Carlo SE over screens", "model_power": "average power (model)",
                                   "abs_difference_points": "|simulated - model| (percentage points)", "simulated": "simulated with",
                                   "model": "model"})))
+    sr = _read(src, "d_same_rule_by_design.csv")
+    out.append(("d same rule", "Panel d, matched comparison (Luca, 23 Dec): the same simulated screens called with BH q < 0.1 "
+                "within each screen (circles) and with the model's fixed p cutoff (lines' rule), next to the model. Powers as "
+                "fractions; gaps in percentage points.",
+                sr.rename(columns={"effect_percent": "decrease (%)", "depth": "depth (x real screen)", "pairs": "true effects",
+                                   "screens": "simulated screens", "direct_bh": "simulated, BH q < 0.1 within screen",
+                                   "direct_fixed": "simulated, fixed p cutoff", "model": "model",
+                                   "pairs_with_model": "true effects with a model estimate",
+                                   "direct_fixed_same_pairs": "simulated, fixed p cutoff (same effects as model)"})))
 
     locus = _read(src, "e_f_locus_genes_with_observed.csv")
     genes = _read(src, "e_f_all_genes_in_window.csv").merge(locus[["gene", "original", "recommended"]], on="gene", how="left")
@@ -123,7 +132,8 @@ def main_sheets(src: Path, luca_src: Path, num: dict) -> list[tuple[str, str, pd
 
     g = _read(src, "g_gene_set_genes.csv")
     out.append(("g power per target", "Panel g: predicted power of each eligible CollecTRI GATA1 target for a 20% decrease, at "
-                "the original and recommended designs (gene-set model; Gasperini fit).",
+                "the original and cis-selected designs ('recommended' in the design column: the design chosen in b, applied to the "
+                "GATA1 enhancer; gene-set model; Gasperini fit).",
                 g.rename(columns={"gene_id": "gene id", "gene_symbol": "gene", "reference_expression": "fitted baseline mean UMIs per cell",
                                   "effect_percent": "decrease (%)", "lfc": "lnFC", "power": "predicted power"})
                 [["design", "gene id", "gene", "fitted baseline mean UMIs per cell", "decrease (%)", "lnFC", "predicted power",
@@ -146,8 +156,9 @@ def main_sheets(src: Path, luca_src: Path, num: dict) -> list[tuple[str, str, pd
 
     i0 = _read(src, "i_gene_set_power_simple.csv")
     out.append(("i power (as drawn)", "Panel i as drawn (Matthias, 18 Dec): power of a one-sided Fisher test of the set's calls at "
-                "p < alpha against an assumed background DEG fraction, a third of the targets responding (called with their "
-                "panel-g power) at the original and recommended designs, and an unrelated set (nothing responds). Exact; example values.",
+                "p < alpha against an assumed background DEG fraction, for 0-40% of the targets responding (responders called "
+                "with their panel-g power) at the original and cis-selected ('recommended') designs, and the analytical null "
+                "(nothing responds; independent calls, not an empirical calibration). Exact; example values.",
                 i0.rename(columns={"lfc": "lnFC of each responding target", "effect_percent": "decrease (%)", "n_set": "targets in set",
                                    "share_responding": "share of targets responding", "mean_gene_power": "mean per-gene power",
                                    "power": "set-test power", "background_fraction": "assumed background DEG fraction",
@@ -167,7 +178,7 @@ def main_sheets(src: Path, luca_src: Path, num: dict) -> list[tuple[str, str, pd
     out.append(("i real screen test", "Panel i (legend): the matched-set test on the real calls of each GATA1-enhancer guide group, "
                 "for the GATA1 and MYOD1 sets, and the share of all regulons of TFs not in the fit that are detected.",
                 i2.rename(columns={"guide_group": "guide group", "set": "gene set", "fisher_mlog10p": "-log10 Fisher p",
-                                   "threshold_mlog10p": "threshold (-log10 Fisher p)", "p_matched": "matched p"})))
+                                   "threshold_mlog10p": "threshold (-log10 Fisher p)", "p_matched": "pooled empirical rank fraction"})))
     sens = sorted(src.glob("i_gene_set_test_real_screen_[0-9]*.csv"))
     if len(sens) != 1:
         sys.exit(f"expected one sensitivity table i_gene_set_test_real_screen_<n>.csv in {src}, found {len(sens)}")
@@ -177,10 +188,10 @@ def main_sheets(src: Path, luca_src: Path, num: dict) -> list[tuple[str, str, pd
                 f"{n_all} GATA1 targets at >= 0.1 UMIs per cell, including the targets above the gene-set model's expression range "
                 "(no power, so no curves); the main analysis uses the targets with a power estimate.",
                 i2s.rename(columns={"guide_group": "guide group", "set": "gene set", "fisher_mlog10p": "-log10 Fisher p",
-                                    "threshold_mlog10p": "threshold (-log10 Fisher p)", "p_matched": "matched p"})))
+                                    "threshold_mlog10p": "threshold (-log10 Fisher p)", "p_matched": "pooled empirical rank fraction"})))
     i3 = _read(src, "i_gene_set_test_reference_sets.csv")
-    out.append(("i reference sets", "Panel i: the reference statistics of the GATA1 set on each real guide group (matched random "
-                "sets and other CollecTRI regulons).", i3.rename(columns={"guide_group": "guide group", "fisher_mlog10p": "-log10 Fisher p"})))
+    out.append(("i reference sets", "Panel i: the reference statistics of the GATA1 set on each real guide group (100 random sets "
+                "matched in size and expression, and the 319 other CollecTRI regulons with at least 10 eligible targets).", i3.rename(columns={"guide_group": "guide group", "fisher_mlog10p": "-log10 Fisher p"})))
     return out
 
 
@@ -249,7 +260,7 @@ def supplement_sheets(src: Path, nums: dict) -> list[tuple[str, str, pd.DataFram
                 "and why the others are not.", _read(src, "S_g_gata1_eligibility_summary.csv").rename(columns={"row": "screen row"})))
     out.append(("g shared targets", "Panel g: the CollecTRI GATA1 targets eligible in all three screens, matched by stable gene ID. "
                 "'power estimate in every screen' = also inside the gene-set model's range everywhere (panel g); the rest are "
-                "eligible by expression alone (the rule of Figure 4 S7).",
+                "eligible by expression alone (in the fit, >= 0.1 UMIs per cell).",
                 _read(src, "S_g_gata1_shared_targets.csv").rename(columns={"gene_id": "gene id", "gene_symbol": "gene"})))
     out.append(("g eligibility by target", "Panel g: every CollecTRI GATA1 target in every screen row with its reason.",
                 _read(src, "S_g_gata1_eligibility_by_screen.csv").rename(columns={"row": "screen row", "gene_symbol": "gene", "gene_id": "gene id"})))
