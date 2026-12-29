@@ -61,6 +61,8 @@ LFC = float(np.log(1 - EFFECT / 100))
 TRANS_EFFECT = float(CFG["trans"]["effect_percent"])     # row 3 (gene set)
 TRANS_LFC = float(np.log(1 - TRANS_EFFECT / 100))        # -0.223, between the gene-set model's simulated -0.1 and -0.25
 TARGET = float(CFG["target_power"])
+# g-i: the design chosen in b for 35% cis effects, applied to the GATA1 enhancer (Luca, 23 Dec: "the cis-selected design")
+GENESET_NAMES = {"original": "original", "recommended": "cis-selected"}
 BUDGET = CFG["screen_design"]["budget_usd"]              # 50000 (USD)
 ELEMENT = CFG["cis"]["element"]                           # the PPP2R5A enhancer
 WINDOW_BP = int(CFG["cis"]["window_bp"])
@@ -621,7 +623,7 @@ def panel_h_counts(ax, d: dict, obs_heading: str = "Observed: real guide groups 
     ax.set_xlabel(f"{TF} targets called (of {n})")
 
 
-def panel_i(ax, d: dict | None = None) -> None:
+def panel_i(ax, d: dict | None = None, names: dict | None = None) -> None:
     """Power of the two-proportion gene-set test (Matthias, 18 Dec) against the share of targets that respond, at the
     original and the recommended design (one-sided Fisher, assumed background DE proportion), and an unrelated set."""
     sc = (d or {}).get("simple")
@@ -631,10 +633,11 @@ def panel_i(ax, d: dict | None = None) -> None:
     for name, color in (("original", ORIG_COLOR), ("recommended", REC_COLOR)):
         cu = sc.loc[sc["design"].eq(name)].sort_values("share_responding")
         cells, depth = d["designs"][name]
-        ax.plot(100 * cu["share_responding"], cu["power"], color=color, lw=1.4, label=f"{name}: {cells} cells/guide, {depth:g}x depth")
+        ax.plot(100 * cu["share_responding"], cu["power"], color=color, lw=1.4,
+                label=f"{(names or {}).get(name, name)}: {cells} cells/guide, {depth:g}x depth")
     fp = float(sc.loc[sc["design"].eq("unrelated set"), "power"].iloc[0])
-    ax.axhline(fp, color="#C2410C", lw=1.1, ls=(0, (1, 1)), label="unrelated set (nothing responds)")
-    ax.text(0.97, fp + 0.04, f"unrelated set {100 * fp:.1f}%", transform=ax.get_yaxis_transform(), ha="right", va="bottom",
+    ax.axhline(fp, color="#C2410C", lw=1.1, ls=(0, (1, 1)), label="analytical null (nothing responds)")
+    ax.text(0.97, fp + 0.04, f"analytical null {100 * fp:.1f}%", transform=ax.get_yaxis_transform(), ha="right", va="bottom",
             fontsize=5.6, color="#C2410C")
     ax.axhline(TARGET, color=DARK, lw=0.5, ls=":")
     hi = 100 * float(sc["share_responding"].max())
@@ -896,13 +899,13 @@ def build_figure(sd: dict, ld: dict, gd: dict) -> plt.Figure:
     _label(ax_f, "f", "Nearby genes, both designs")
     # row 3
     ax_g = axes(2, 0.42, 1.35, 1.40)
-    panel_g(ax_g, gd)
+    panel_g(ax_g, gd, names=GENESET_NAMES)
     _label(ax_g, "g", f"Power per {TF} target")
     ax_h = axes(2, 2.72, 1.00, 1.40)
-    panel_h_counts(ax_h, gd)
+    panel_h_counts(ax_h, gd, names=GENESET_NAMES)
     _label(ax_h, "h", "Expected vs observed calls").set_x(H_LEFT)
     ax_i = axes(2, 4.28, 1.16, 1.40)
-    panel_i(ax_i, gd)
+    panel_i(ax_i, gd, names=GENESET_NAMES)
     _label(ax_i, "i", "Whole gene set")
     for key, axs in (("b", (ax_b, cax_b)), ("c", (ax_c,)), ("d", (ax_d,)), ("g", (ax_g,)), ("h", (ax_h,)), ("i", (ax_i,))):
         enforce_min_font(axs, MIN_FONT_MAIN[key])
@@ -962,6 +965,11 @@ FITTED_EXPRESSION = ("fitted baseline mean UMIs per cell in the same Gasperini f
                      "coefficients) over all {cells:,} cells of the baseline fit, at 1× depth; not raw counts of control cells)")
 
 
+def _power_pct(x: float) -> str:
+    """Power as printed in the legend: "above 99%" once it rounds to 100% (Luca, 23 Dec)."""
+    return "above 99%" if x > 0.99 else f"{100 * x:.0f}%"
+
+
 def simple_set_text(gd: dict) -> str:
     """Legend for panel i: the two-proportion test (Matthias, 18 Dec), its numbers, and the real screen."""
     sc, st = gd["simple"], gd.get("settest")
@@ -978,21 +986,39 @@ def simple_set_text(gd: dict) -> str:
         txt += (" (the two real GATA1-enhancer guide groups: " +
                 " and ".join(f"{100 * b / mm:.1f}%" for b, mm in zip(g["background_called"], g["background_size"])) + ")")
     txt += (f"; each target that responds changes by {TRANS_EFFECT:.0f}% and is called with its predicted power (g) at the "
-            f"original ({oc} cells per guide, {od:g}x depth) or the recommended design ({rc} cells per guide, {rd:g}x), the "
-            f"other targets at the background proportion. The test needs at least {k} of the {n} targets called. With "
-            f"10% of the targets responding, power is {100 * at('original', 0.1):.0f}% (original) and "
-            f"{100 * at('recommended', 0.1):.0f}% (recommended); with 20%, {100 * at('original', 0.2):.0f}% and "
-            f"{100 * at('recommended', 0.2):.0f}%. Dotted red, an unrelated set (nothing responds, odds ratio 1): detected in "
-            f"{fp:.1f}% of screens. Genes are independent in this model; power is exact.")
+            f"original ({oc} cells per guide, {od:g}x depth) or the cis-selected design ({rc} cells per guide, {rd:g}x), the "
+            f"other targets at the background proportion. The x-axis is the probability that a target responds; only "
+            f"responders decrease by {TRANS_EFFECT:.0f}%. The test needs at least {k} of the {n} targets called. With "
+            f"10% of the targets responding, power is {_power_pct(at('original', 0.1))} (original) and "
+            f"{_power_pct(at('recommended', 0.1))} (cis-selected); with 20%, "
+            + (f"{_power_pct(at('original', 0.2))} at both designs" if _power_pct(at('original', 0.2)) == _power_pct(at('recommended', 0.2))
+               else f"{_power_pct(at('original', 0.2))} and {_power_pct(at('recommended', 0.2))}") + f". Dotted red, the analytical null: nothing responds (odds ratio 1), so the "
+            f"test passes in {fp:.1f}% of screens, P[Binomial({n}, {bf:g}) ≥ {k}]. This rate assumes independent calls; it is "
+            f"not an empirical calibration. Power is exact under the same independence assumption.")
     if st is not None:
         r = st["real"]
         g, neg = r.loc[r["set"].eq(TF)], r.loc[r["set"].eq(NEG_TF)]
-        txt += (f" In the real screen the {TF} set has Fisher p = " + " and ".join(f"{10 ** -v:.1g}" for v in g["fisher_mlog10p"]) +
-                f" and ranks first among {st['n_reference']} comparison sets matched in size and expression on the same calls "
-                f"(matched p = " + " and ".join(f"{v:.4f}" for v in st["p_matched"].values()) + f"); the {NEG_TF} control has "
-                f"Fisher p = " + " and ".join(f"{10 ** -v:.2g}" for v in neg["fisher_mlog10p"]) + " (matched p = " +
-                " and ".join("–" if v is None else f"{v:.2f}" for v in st["neg_tf_p_matched"].values()) + "). Real responses are "
-                "correlated, so on real calls a plain Fisher test flags unrelated sets more often than this model's rate "
+        ref = st.get("reference")
+        n_rand = n_reg = None
+        alone = ""
+        if ref is not None and len(ref):
+            kinds = ref.loc[ref["guide_group"].eq(ref["guide_group"].iloc[0]), "reference"].value_counts()
+            n_rand, n_reg = int(kinds.get("matched random sets", 0)), int(kinds.get("other CollecTRI regulons", 0))
+            fr = []
+            for gg, s in zip(g["guide_group"], g["fisher_mlog10p"]):
+                r = ref.loc[ref["guide_group"].eq(gg) & ref["reference"].eq("matched random sets"), "fisher_mlog10p"]
+                fr.append((1 + int((r >= s).sum())) / (1 + len(r)))
+            alone = ("; against the matched random sets alone, " + " and ".join(f"{v:.4f}" for v in fr))
+        comp = (f"{st['n_reference']} comparison sets on the same calls" if n_rand is None else
+                f"{st['n_reference']} comparison sets on the same calls ({n_rand} random sets matched in size and expression and "
+                f"the {n_reg} other CollecTRI regulons with at least 10 eligible targets)")
+        txt += (f" In the real screen (calls at q < 0.1, BH over all tests of the screen) the {TF} set has Fisher p = " +
+                " and ".join(f"{10 ** -v:.1g}" for v in g["fisher_mlog10p"]) + f" and ranks first among {comp}: pooled empirical "
+                f"rank fraction " + " and ".join(f"{v:.4f}" for v in st["p_matched"].values()) +
+                f" (1/{st['n_reference'] + 1}){alone}. The {NEG_TF} targets are the empirical control: Fisher p = " +
+                " and ".join(f"{10 ** -v:.2g}" for v in neg["fisher_mlog10p"]) + ", pooled empirical rank fraction " +
+                " and ".join("–" if v is None else f"{v:.2f}" for v in st["neg_tf_p_matched"].values()) + ". Real responses are "
+                "correlated, so on real calls a plain Fisher test flags unrelated sets more often than the analytical null "
                 "(figure5_draft/validation_set_test*).")
     return txt
 
@@ -1004,7 +1030,7 @@ def set_sensitivity_text(settest: dict) -> str:
         return ""
     r = sens["real"]
     r = r.loc[r["set"].eq(TF)]
-    parts = "; ".join(f"guide group {i + 1}: {int(x.set_called)}/{int(x.set_size)} called, matched p = {x.p_matched:.4f}, "
+    parts = "; ".join(f"guide group {i + 1}: {int(x.set_called)}/{int(x.set_size)} called, pooled empirical rank fraction {x.p_matched:.4f}, "
                       f"{'detected' if x.detected else 'not detected'}" for i, x in enumerate(r.itertuples()))
     return (f" Sensitivity analysis with all {len(sens['set_genes'])} {TF} targets at ≥ {MIN_EXPRESSION:g} UMIs per cell, adding "
             f"{' and '.join(sens['added_symbols'])} (above the gene-set model's expression range, so without a power and not in the "
@@ -1012,7 +1038,8 @@ def set_sensitivity_text(settest: dict) -> str:
 
 
 VALIDATION = ART / "figure5_validation"   # bundled summaries of the two checks that need the full simulation runs
-VALIDATION_CHECKS = ("validation_cis_model_same_rule", "validation_gene_set_model")
+VALIDATION_CHECKS = ("validation_cis_model_same_rule", "validation_gene_set_model",
+                     "comparison_200_500")   # the 200- vs 500-pair comparison read by the Letter legend (Luca, 23 Dec)
 
 
 def validation_dir(draft: Path, name: str) -> Path:
@@ -1049,7 +1076,11 @@ def same_rule_text(same_rule: dict | None, n_tested: int) -> str:
     worst = q.loc[q[gap].abs().idxmax()]
     lower = (f" (at {', '.join(f'{r.effect_percent:g}% {r.depth:g}x' for r in down.itertuples())} it raises them by "
              f"{', '.join(f'{-v:.1f}' for v in down[rule])})") if len(down) else ""
-    return (f" Re-calling the same simulated screens with the lines' p cutoff instead of BH over the {n_tested:,} tests lowers the "
+    bh_gap = float((100 * (o["model"] - o["direct_bh"])).abs().max()) if {"model", "direct_bh"} <= set(o.columns) else None
+    both = (f" Two detection rules: circles call hits at BH q < 0.1 within each simulated screen; lines use the fixed cutoff. "
+            f"The largest gap between them falls from {bh_gap:.2f} to {o[gap].abs().max():.2f} percentage points when the "
+            f"circles are called with the same cutoff (source_data/d_same_rule_by_design.csv).") if bh_gap is not None else ""
+    return (f"{both} Re-calling the same simulated screens with the lines' p cutoff instead of BH over the {n_tested:,} tests lowers the "
             f"circles by "
             f"{up.min():.1f}–{up.max():.1f} points{lower}; under that one rule the model is within {o[gap].abs().max():.1f} "
             f"points of the direct simulations at every effect and depth, and within {abs(worst[gap]):.1f} points in every "
@@ -1069,10 +1100,15 @@ def gene_set_transfer_text(model_check: pd.DataFrame | None) -> str:
         return "its transfer to Gasperini is not\nyet validated."
     o, r = model_check.loc["original"], model_check.loc["recommended"]
     return (f"checked directly on Gasperini ({int(o.screens) + int(r.screens)} simulated screens of the enhancer, PerTurbo v2.0.0rc13; "
-            f"figure5_draft/validation_gene_set_model), the model is conservative there: mean power per target "
+            f"figure5_draft/validation_gene_set_model), under the same within-set correction the model is conservative: mean power per target "
             f"{100 * o.model_mean_power:.0f}% vs {100 * o.sim_mean_power_set_rule:.0f}% simulated at the original design and "
-            f"{100 * r.model_mean_power:.0f}% vs {100 * r.sim_mean_power_set_rule:.0f}% at the recommended design (same within-set rule), "
-            "mostly for low-expressed targets, so g and h understate power.")
+            f"{100 * r.model_mean_power:.0f}% vs {100 * r.sim_mean_power_set_rule:.0f}% at the cis-selected design (same within-set "
+            f"correction), mostly for low-expressed targets. With BH over every tested pair of the simulated screen instead, the "
+            f"direct simulations gave {100 * o.sim_mean_power_family_rule:.0f}% and {100 * r.sim_mean_power_family_rule:.0f}%, "
+            f"so against screen-wide correction the model is {'high' if o.model_mean_power > o.sim_mean_power_family_rule else 'low'} by "
+            f"{100 * abs(o.model_mean_power - o.sim_mean_power_family_rule):.0f} points at the original design and "
+            f"{100 * abs(r.model_mean_power - r.sim_mean_power_family_rule):.0f} at the cis-selected design; power after testing every "
+            "gene of the screen is not yet established.")
 
 
 def write_legend(path: Path, sd: dict, ld: dict, gd: dict, layout: str = "draft", counts: dict | None = None,
@@ -1214,19 +1250,22 @@ fit (too lowly expressed to be fitted) and have no estimate. {int((lt['original'
 {int((lt['recommended'] >= TARGET).sum())} at the recommended design. Observed results of the real screen are kept in the source table, not shown.
 
 **g–i**, Estimate power to detect a perturbation's effects on a gene set: guides against the {TF} enhancer (chrX.952) and
-putative {TF} target genes from CollecTRI ({gd['n_annotated']} targets; regulatory signs not used: every target is assumed to decrease by
-{TRANS_EFFECT:.0f}%, lnFC {TRANS_LFC:.3f}; this is the assumed change in the targets, not an inferred {TF} knockdown). {so['n_eligible']} targets are
+putative {TF} target genes from CollecTRI ({gd['n_annotated']} targets). CollecTRI integrates signed regulatory evidence; we ignored the
+signs. In g–h every eligible target is assumed to decrease by {TRANS_EFFECT:.0f}% (lnFC {TRANS_LFC:.3f}); in i only the targets that respond
+decrease by {TRANS_EFFECT:.0f}%. This is the assumed change in the targets, not an inferred {TF} knockdown. {so['n_eligible']} targets are
 eligible: {elig.get('not in the fit', 0)} are not in the fit, {elig.get('below 0.1 UMIs per cell', 0)} have < 0.1 UMIs per cell and {elig.get("outside the model's simulated range", 0)} lie outside the model's simulated range
 (list with reasons in the source data). Power is predicted by the calculator's gene-set model, learned from simulations of 89
 CollecTRI regulons in the Replogle genome-wide screen (all targets changed together, 2,000 control cells, 50 screens per design,
 hits at 10% FDR within the set; simulated at lnFC −0.1 and −0.25, so {TRANS_EFFECT:.0f}% is interpolated); {transfer_txt} Original design, the mean coverage of the two {TF}-enhancer guide groups ({gd['designs']['original'][0]} cells per guide;
-an approximation, the groups have 684 and 646), {_umis(gd['depth_umis'], 1.0)}; recommended, the screen-wide change of b
-({gd['designs']['recommended'][0]} cells per guide, {_umis(gd['depth_umis'], gd['designs']['recommended'][1])}). **g**, Predicted power per target.
-**h**, Top: expected number of eligible targets called in one screen if all {so['n_eligible']} change by {TRANS_EFFECT:.0f}% (sum of the per-target
-powers in g: {exp_o:.1f} and {exp_r:.1f}; g's counts are instead the targets with ≥ {TARGET:.0%} power). Bottom: targets called in the real
-screen by the two guide groups ({obs_txt}; q < 0.1, BH over all tests of the screen). Predictions and observations are not directly
-comparable under these assumptions: incomplete or heterogeneous responses of the targets and the different testing rules may
-both contribute, and the figure does not separate them. {simple_set_text(gd)}{set_sensitivity_text(gd['settest'])}
+an approximation, the groups have 684 and 646), {_umis(gd['depth_umis'], 1.0)}; cis-selected, the design chosen in b for {EFFECT}% cis
+effects applied to this element ({gd['designs']['recommended'][0]} cells per guide, {_umis(gd['depth_umis'], gd['designs']['recommended'][1])}):
+scaling the screen design changes coverage at this element; it does not replace the element's coverage with b's cells per guide.
+**g**, Power per target · {so['n_eligible']} eligible CollecTRI {TF} targets: each point is one target at one design.
+**h**, Top: expected number of eligible targets called in one screen if all {so['n_eligible']} change by {TRANS_EFFECT:.0f}% (model, within-set
+correction; sum of the per-target powers in g: {exp_o:.1f} and {exp_r:.1f}, a model expectation; g's counts are instead the targets with
+≥ {TARGET:.0%} power). Bottom: targets called in the real screen by the two guide groups ({obs_txt}; screen-wide correction, q < 0.1, BH
+over all tests of the screen). The model assumes that all {so['n_eligible']} genes change by the same amount and uses within-set correction;
+the gap to the observed calls cannot be attributed to low power alone. {simple_set_text(gd)}{set_sensitivity_text(gd['settest'])}
 
 Every quantitative panel is made by scripts/figure5/make_figure5.py from the calculator's functions and files; per-panel source tables
 in source_data/.
@@ -1241,9 +1280,9 @@ SINGLE = {  # panel -> (function, size in inches)
     "d_power_vs_effect_size": (lambda ax, sd, ld, gd: panel_effect(ax, sd), (2.3, 2.4)),
     "e_locus_view": (lambda ax, sd, ld, gd: panel_e(ax, ld), (4.0, 2.4)),
     "f_locus_table": (lambda ax, sd, ld, gd: panel_f(ax, ld), (2.0, 2.6)),
-    "g_gene_set_power": (lambda ax, sd, ld, gd: panel_g(ax, gd), (2.4, 2.2)),
-    "h_expected_vs_observed": (lambda ax, sd, ld, gd: panel_h_counts(ax, gd), (2.6, 2.0)),
-    "i_gene_set_test_both": (lambda ax, sd, ld, gd: panel_i(ax, gd), (2.2, 2.2)),
+    "g_gene_set_power": (lambda ax, sd, ld, gd: panel_g(ax, gd, names=GENESET_NAMES), (2.4, 2.2)),
+    "h_expected_vs_observed": (lambda ax, sd, ld, gd: panel_h_counts(ax, gd, names=GENESET_NAMES), (2.6, 2.0)),
+    "i_gene_set_test_both": (lambda ax, sd, ld, gd: panel_i(ax, gd, names=GENESET_NAMES), (2.2, 2.2)),
 }
 
 
@@ -1333,7 +1372,10 @@ def main() -> None:
                      "observed": None if gd["observed"] is None else gd["observed"].to_dict("records")},
     }
     copy_bundled_validation(out)
-    write_legend(out / "figure5_legend_draft.md", sd, ld, gd, model_check=read_model_check(out), same_rule=read_same_rule(out))
+    same_rule = read_same_rule(out)
+    if same_rule is not None:      # panel d: the matched comparison under one detection rule (Luca, 23 Dec)
+        same_rule["overall"].to_csv(out / "source_data" / "d_same_rule_by_design.csv", index=False)
+    write_legend(out / "figure5_legend_draft.md", sd, ld, gd, model_check=read_model_check(out), same_rule=same_rule)
     (out / "numbers.json").write_text(json.dumps(numbers, indent=1, default=str))
     print(json.dumps(numbers, indent=1, default=str))
 

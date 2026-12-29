@@ -1,0 +1,31 @@
+{
+ "200-pair grid": {
+  "elements_simulated": 1250,
+  "non_targeting_controls": 50,
+  "tested_pairs": 17494,
+  "planted_pairs": 200,
+  "null_pairs": 17294,
+  "planted_share_percent": 1.14,
+  "distinct_genes_tested": 7469,
+  "distinct_planted_genes": 200,
+  "elements_with_planted_pair": 200,
+  "replicates": 20,
+  "lfc": -0.4307829160924542,
+  "design_seed": 20261125
+ },
+ "500-pair grid": {
+  "elements_simulated": 1250,
+  "non_targeting_controls": 50,
+  "tested_pairs": 17156,
+  "planted_pairs": 500,
+  "null_pairs": 16656,
+  "planted_share_percent": 2.91,
+  "distinct_genes_tested": 7353,
+  "distinct_planted_genes": 500,
+  "elements_with_planted_pair": 500,
+  "replicates": 20,
+  "lfc": -0.4307829160924542,
+  "design_seed": 20261125
+ },
+ "planted pairs shared (nested)": 200
+}

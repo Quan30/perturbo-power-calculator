@@ -759,9 +759,10 @@ with top:
             f"({bg_pct:g} %, assumed; background = the {len(gene_reference) - len(match.matched):,} other genes in the fit)? "
             f"One-sided Fisher test at p < {float(_ss['alpha']):g}: at least {_k} of the {_n} eligible genes must be called. "
             f"A share of the genes respond with the assumed effect and are called with their predicted power (above) at each "
-            f"design; the rest at the background proportion. Dotted red: an unrelated set, where nothing responds (odds ratio "
-            f"1), passes by chance. Genes are independent in this model; on real calls genes respond in groups, so a plain "
-            f"Fisher test flags unrelated sets more often (see the check on the real calls below, where available).")
+            f"design; the rest at the background proportion. Dotted red: the analytical null, where nothing responds (odds "
+            f"ratio 1) and the test passes by chance. It assumes independent calls and is not an empirical calibration; on "
+            f"real calls genes respond in groups, so a plain Fisher test flags unrelated sets more often (see the check on "
+            f"the real calls below, where available).")
 
     st.markdown("#### Check on the real calls (matched-set test, original design)")
     if not enhancer_groups or direction != "decrease":
